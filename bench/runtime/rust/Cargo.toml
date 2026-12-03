@@ -1,0 +1,26 @@
+[package]
+name = "lp-bench"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+libm = "0.2.16"
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"
+
+# The service side: native only, not in the WebAssembly build.
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+axum = "0.8.9"
+futures-util = { version = "0.3.34", default-features = false, features = ["sink", "std"] }
+libc = "0.2.191"
+tokio = { version = "1.54.1", features = ["rt", "net", "time", "macros", "io-util"] }
+tokio-tungstenite = "0.30.0"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1

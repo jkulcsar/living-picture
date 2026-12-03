@@ -1,0 +1,17 @@
+{
+  "name": "living-picture",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "test": "vitest",
+    "typecheck": "tsc --noEmit -p .",
+    "bench:build": "bench/runtime/build.sh"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.7",
+    "esbuild": "^0.28.2",
+    "typescript": "~6.0.2",
+    "vitest": "^4.1.12"
+  }
+}
