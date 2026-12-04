@@ -1,0 +1,7 @@
+armv6l
+ 08:28:23 up 19 min,  2 users,  load average: 0.94, 1.22, 1.08
+active
+inactive
+temp=34.2'C
+temp=35.8'C
+throttled=0x0

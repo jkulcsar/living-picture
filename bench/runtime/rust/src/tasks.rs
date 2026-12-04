@@ -114,6 +114,11 @@ struct Status {
     requests: u64,
 }
 
+/// The status document as JSON, for the record-rate test's server.
+pub fn status_json(requests: u64) -> serde_json::Value {
+    serde_json::to_value(status(requests)).unwrap()
+}
+
 fn status(requests: u64) -> Status {
     let queue = (0..20u32)
         .map(|i| Queued { id: format!("p{:05}", 100 + i), family: "chladni", seed: 1000 + i, minutes: 12 + (i % 7) })
@@ -172,6 +177,8 @@ pub struct StreamTimes {
     /// The second half of the run, once warm.
     pub steady_ms: f64,
     pub steady_cpu_ms: f64,
+    /// The bridge's DONE frame, as received.
+    pub done: Vec<u8>,
 }
 
 pub fn stream(url: &str, file: &str, count: usize) -> (StreamSummary, StreamTimes) {
@@ -249,6 +256,7 @@ pub fn stream(url: &str, file: &str, count: usize) -> (StreamSummary, StreamTime
                         play_cpu_ms: c_end - c0,
                         steady_ms: (t_end - tm).as_secs_f64() * 1000.0,
                         steady_cpu_ms: c_end - cm,
+                        done: b.to_vec(),
                     };
                     return (StreamSummary { records, status: b[1] }, times);
                 }

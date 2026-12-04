@@ -182,3 +182,30 @@ run with a fault. Both stream clients lift gaps under 50 µs to 50 µs, and
 the mock bridge does not read records, so the benchmark never showed it.
 The engine's encoder must merge same-tick steps across segment boundaries
 too (`PLAN.md` §3).
+
+## The record-rate test (2026-12-04)
+
+The same Rust binary carries three more tasks for `PLAN.md` S4a:
+- `serve-load`: the frame's web server next to the bridge, with the status
+  document, a large file and uploads synced to the SD card, over HTTPS
+  (rustls with ring, ChaCha20 preferred) or plain http;
+- `rate-stream`: plays a records file through the real bridge and checks
+  the bridge's step counts against the file's;
+- `tls-bench`: TLS handshakes and bulk encryption in memory.
+
+```sh
+bench/runtime/record_rate.sh arm32v6-01 smoke              # 400,000 records, about 2 minutes
+NICE=10 BRIDGE_RT=1 bench/runtime/record_rate.sh arm32v6-01 full   # the whole 42-minute drawing
+```
+
+The script runs the bridge copy from `pi/bridge/` on port 8766 with the
+installed bridge's configuration and leaves the installed service alone.
+The runs and what they showed are in [`results-rate/`](results-rate/README.md).
+
+TLS on the Pi 1, measured with `tls-bench`:
+- a full TLS 1.3 handshake, client and server in one process, takes
+  134 ms (P-256 certificate, X25519);
+- with ring, ChaCha20-Poly1305 runs at about 6 MB/s in each direction and
+  AES-128-GCM at about a quarter of that;
+- the system's OpenSSL 3.5 does 23 MB/s with ChaCha20, so a faster crypto
+  backend is worth choosing for the frame service.

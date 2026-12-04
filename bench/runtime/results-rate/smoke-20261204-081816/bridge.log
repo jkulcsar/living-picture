@@ -1,0 +1,14 @@
+2026-12-04 08:18:33,175 INFO pulse upload: packed buffer
+2026-12-04 08:18:33,213 INFO server listening on 0.0.0.0:8766
+2026-12-04 08:18:33,217 INFO listening on ws://0.0.0.0:8766 (3 axes, min dt 30 µs)
+2026-12-04 08:18:36,173 INFO connection open
+2026-12-04 08:18:36,180 INFO host connected: ('127.0.0.1', 49308)
+2026-12-04 08:18:36,414 INFO run started (5 chunks buffered)
+2026-12-04 08:20:55,465 INFO run completed: 400000 records, 135.356 s, pulses [204112, 208555, 0], net [21004, 7083, 0]
+2026-12-04 08:20:55,468 INFO busiest wave: built in 177 % of its play time
+2026-12-04 08:20:55,472 INFO waves of 100 ms or more: busiest built in 163 % of its play time; all waves: 37 % (build time / play time)
+2026-12-04 08:20:55,474 INFO least motion queued at a hand-over: -419 ms; 23 of 276 hand-overs under 100 ms
+2026-12-04 08:20:55,517 INFO host disconnected: ('127.0.0.1', 49308)
+2026-12-04 08:21:08,394 INFO server closing
+2026-12-04 08:21:08,429 INFO server closed
+2026-12-04 08:21:08,502 INFO stopped; step lines low, drivers disabled

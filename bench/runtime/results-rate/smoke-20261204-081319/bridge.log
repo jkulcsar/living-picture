@@ -1,0 +1,6 @@
+Dec 04 08:13:52.446501 arm32v6-01 python3[691]: 2026-12-04 08:13:52,444 INFO connection open
+Dec 04 08:13:52.466161 arm32v6-01 python3[691]: 2026-12-04 08:13:52,453 INFO host connected: ('127.0.0.1', 39694)
+Dec 04 08:13:52.680774 arm32v6-01 python3[691]: 2026-12-04 08:13:52,678 INFO run started (5 chunks buffered)
+Dec 04 08:16:12.020577 arm32v6-01 python3[691]: 2026-12-04 08:16:12,016 INFO run completed: 400000 records, 135.356 s, pulses [204112, 208555, 0], net [21004, 7083, 0]
+Dec 04 08:16:12.029426 arm32v6-01 python3[691]: 2026-12-04 08:16:12,026 INFO busiest wave: built in 208 % of its play time
+Dec 04 08:16:12.083518 arm32v6-01 python3[691]: 2026-12-04 08:16:12,078 INFO host disconnected: ('127.0.0.1', 39694)

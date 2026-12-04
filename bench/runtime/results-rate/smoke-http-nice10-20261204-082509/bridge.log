@@ -1,0 +1,24 @@
+2026-12-04 08:25:24,941 INFO pulse upload: packed buffer
+2026-12-04 08:25:24,980 INFO server listening on 0.0.0.0:8766
+2026-12-04 08:25:24,983 INFO listening on ws://0.0.0.0:8766 (3 axes, min dt 30 µs)
+2026-12-04 08:25:28,140 INFO connection open
+2026-12-04 08:25:28,145 INFO host connected: ('127.0.0.1', 55922)
+2026-12-04 08:25:28,390 INFO run started (5 chunks buffered)
+2026-12-04 08:25:50,549 WARNING thin hand-over: 53 ms of motion queued (wave built in 423 ms, plays 431 ms)
+2026-12-04 08:26:28,994 WARNING thin hand-over: 21 ms of motion queued (wave built in 454 ms, plays 494 ms)
+2026-12-04 08:26:29,955 WARNING thin hand-over: 48 ms of motion queued (wave built in 432 ms, plays 495 ms)
+2026-12-04 08:26:30,539 WARNING thin hand-over: -41 ms of motion queued (wave built in 250 ms, plays 494 ms)
+2026-12-04 08:26:33,200 WARNING thin hand-over: -189 ms of motion queued (wave built in 630 ms, plays 495 ms)
+2026-12-04 08:27:08,572 WARNING thin hand-over: 63 ms of motion queued (wave built in 311 ms, plays 400 ms)
+2026-12-04 08:27:08,969 WARNING thin hand-over: 66 ms of motion queued (wave built in 245 ms, plays 500 ms)
+2026-12-04 08:27:28,037 WARNING thin hand-over: -175 ms of motion queued (wave built in 663 ms, plays 500 ms)
+2026-12-04 08:27:28,639 WARNING thin hand-over: -102 ms of motion queued (wave built in 239 ms, plays 500 ms)
+2026-12-04 08:27:29,624 WARNING thin hand-over: 15 ms of motion queued (wave built in 404 ms, plays 500 ms)
+2026-12-04 08:27:44,394 INFO run completed: 400000 records, 135.356 s, pulses [204112, 208555, 0], net [21004, 7083, 0]
+2026-12-04 08:27:44,397 INFO busiest wave: built in 167 % of its play time
+2026-12-04 08:27:44,400 INFO waves of 100 ms or more: busiest built in 133 % of its play time; all waves: 38 % (build time / play time)
+2026-12-04 08:27:44,402 INFO least motion queued at a hand-over: -189 ms; 10 of 276 hand-overs under 100 ms
+2026-12-04 08:27:44,430 INFO host disconnected: ('127.0.0.1', 55922)
+2026-12-04 08:27:58,531 INFO server closing
+2026-12-04 08:27:58,541 INFO server closed
+2026-12-04 08:27:58,566 INFO stopped; step lines low, drivers disabled

@@ -1,0 +1,8 @@
+armv6l
+ 08:13:26 up 4 min,  1 user,  load average: 2.39, 2.07, 0.93
+active
+active
+temp=29.3'C
+{"check":{"fnv":2068429480,"records":7617673,"sumDt":2515793700,"totalTime":2515.9219015445515},"hwm_kb":69860,"lang":"rust","ms":{"best":6984.316997,"first":6991.870093},"task":"encode"}
+temp=31.5'C
+throttled=0x0

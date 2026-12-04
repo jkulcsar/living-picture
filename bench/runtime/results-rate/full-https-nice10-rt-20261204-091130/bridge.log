@@ -1,0 +1,18 @@
+2026-12-04 09:11:46,113 INFO pulse upload: packed buffer
+2026-12-04 09:11:46,153 INFO server listening on 0.0.0.0:8766
+2026-12-04 09:11:46,157 INFO listening on ws://0.0.0.0:8766 (3 axes, min dt 30 µs)
+2026-12-04 09:11:50,069 INFO connection open
+2026-12-04 09:11:50,075 INFO host connected: ('127.0.0.1', 59200)
+2026-12-04 09:11:50,327 INFO run started (5 chunks buffered)
+2026-12-04 09:12:49,917 WARNING thin hand-over: 62 ms of motion queued (wave built in 418 ms, plays 497 ms)
+2026-12-04 09:14:44,968 WARNING thin hand-over: 80 ms of motion queued (wave built in 328 ms, plays 532 ms)
+2026-12-04 09:14:48,488 WARNING thin hand-over: 94 ms of motion queued (wave built in 340 ms, plays 500 ms)
+2026-12-04 09:14:48,983 WARNING thin hand-over: 99 ms of motion queued (wave built in 386 ms, plays 500 ms)
+2026-12-04 09:53:46,283 INFO run completed: 7617673 records, 2515.798 s, pulses [3939985, 3942639, 0], net [10139, 4107, 0]
+2026-12-04 09:53:46,285 INFO busiest wave: built in 84 % of its play time
+2026-12-04 09:53:46,287 INFO waves of 100 ms or more: busiest built in 84 % of its play time; all waves: 28 % (build time / play time)
+2026-12-04 09:53:46,289 INFO least motion queued at a hand-over: 62 ms; 4 of 5180 hand-overs under 100 ms
+2026-12-04 09:53:46,323 INFO host disconnected: ('127.0.0.1', 59200)
+2026-12-04 09:54:13,480 INFO server closing
+2026-12-04 09:54:13,482 INFO server closed
+2026-12-04 09:54:13,500 INFO stopped; step lines low, drivers disabled

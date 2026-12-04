@@ -1,6 +1,7 @@
 //! lp-bench <task> [args]: runs one task and prints one JSON line.
 //! Compute tasks run three times in this process and report the first run
 //! (cold, as on a fresh start) and the best (warm, as in a long-running service).
+mod rate;
 mod tasks;
 
 use lp_bench::{common, encode, flow, plan};
@@ -80,8 +81,12 @@ fn main() {
                         "steady": tm.steady_ms, "steadyCpu": tm.steady_cpu_ms }),
                 serde_json::to_value(r).unwrap());
         }
+        // The record-rate test (PLAN.md S4a): see rate.rs.
+        "serve-load" => rate::serve_load(&args[1], num(1, 8443) as u16, num(2, 1) == 1, num(3, 5), &args[5]),
+        "rate-stream" => rate::rate_stream(&args[1], &args[2], num(2, usize::MAX)),
+        "tls-bench" => rate::tls_bench(num(0, 50)),
         _ => {
-            eprintln!("tasks: plan, encode, journal, flow, flow-libm, serve, stream");
+            eprintln!("tasks: plan, encode, journal, flow, flow-libm, serve, stream, serve-load, rate-stream, tls-bench");
             std::process::exit(2);
         }
     }
