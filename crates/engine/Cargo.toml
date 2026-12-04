@@ -1,0 +1,17 @@
+[package]
+name = "engine"
+# The engine version: it changes whenever a golden hash changes (golden.json).
+version = "0.1.0"
+description = "Living Picture's picture engine: pure computation, the same bits natively and in WebAssembly"
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+libm.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
+
+[lints]
+workspace = true

@@ -1,0 +1,52 @@
+{
+  "engine": "0.1.0",
+  "fingerprint": {
+    "maths": {
+      "functions": {
+        "atan2": {
+          "inputs": "7ee48cb4",
+          "outputs": "d23704e6"
+        },
+        "cos": {
+          "inputs": "0a0c1779",
+          "outputs": "74dd8f23"
+        },
+        "exp": {
+          "inputs": "bdc17798",
+          "outputs": "2ca89303"
+        },
+        "hypot": {
+          "inputs": "2e85ee40",
+          "outputs": "b2d79262"
+        },
+        "ln": {
+          "inputs": "dd24c98e",
+          "outputs": "af04d389"
+        },
+        "pow": {
+          "inputs": "14135c32",
+          "outputs": "5d6189f2"
+        },
+        "sin": {
+          "inputs": "2629c974",
+          "outputs": "6b0d3300"
+        }
+      },
+      "samples": 100000
+    },
+    "mulberry32": {
+      "count": 100000,
+      "fnv": "16430c83",
+      "seeds": [
+        0,
+        1,
+        2,
+        42,
+        1234,
+        2147483647,
+        2147483648,
+        4294967295
+      ]
+    }
+  }
+}

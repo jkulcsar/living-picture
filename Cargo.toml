@@ -1,0 +1,36 @@
+# The Rust workspace (PLAN.md §3): the engine, its WebAssembly interface,
+# the frame service and the `lp` command line.
+[workspace]
+resolver = "3"
+members = ["crates/engine", "crates/engine-wasm", "crates/frame", "crates/lp"]
+# The benchmark is a frozen record with its own Cargo.lock.
+exclude = ["bench"]
+
+[workspace.package]
+edition = "2024"
+rust-version = "1.100"
+publish = false
+
+[workspace.dependencies]
+engine = { path = "crates/engine" }
+# Pinned exactly: the golden hashes depend on libm's code. Changing it means
+# rerunning the golden test on every target (crates/engine/README.md).
+libm = "=0.2.16"
+serde_json = "1.0.154"
+
+[workspace.lints.clippy]
+# clippy.toml lists what gives different results on different targets:
+# std's float functions (use libm), algebraic and max/min float operations,
+# unstable sorts, and the hash maps. PLAN.md §3.
+disallowed_methods = "deny"
+disallowed_types = "deny"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+
+# The golden test runs in debug builds too; libm at full speed keeps it quick.
+# Optimisation doesn't change IEEE results, which the test itself shows.
+[profile.dev.package.libm]
+opt-level = 3

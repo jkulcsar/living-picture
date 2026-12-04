@@ -1,0 +1,16 @@
+[package]
+name = "engine-wasm"
+version = "0.1.0"
+description = "The browser's interface to the engine: plain extern \"C\" exports, no glue code"
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+engine.workspace = true
+
+[lints]
+workspace = true
