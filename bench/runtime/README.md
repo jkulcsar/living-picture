@@ -124,7 +124,7 @@ process; `results-armv6l.json` has every figure.
 |---|---|---|---|
 | Start the service: launch to first answer (warm; cold: 9.4 s against 0.06 s) | 8.9 s | 0.05 s | 166× longer |
 | Answer the app: CPU per status request | 3.6 ms | 1.2 ms | 3× more |
-| Service memory, idle | 56 MB | 2.6 MB | 21× more |
+| Service memory after 6,000 status requests (at start: 48 MB against 2.6 MB) | 56 MB | 2.6 MB | 21× more |
 | Rebuild state from the 100,000-line journal | 9.8 s | 2.4 s | 4.1× longer |
 | Plan a 75 m drawing | 1.2 s | 0.15 s | 7.7× longer |
 | Encode it: 7.6 million step records | 19.7 s (peak 168 MB) | 7.3 s (peak 68 MB) | 2.7× longer |
@@ -139,7 +139,8 @@ What decides it:
 - **Starting.** Node needs about 9 s to start a service and 7 s more to open
   its first WebSocket; Rust needs a twentieth of a second. After a power cut,
   that is the difference between resuming at once and a long pause.
-- **Memory.** 56 MB idle against 2.6 MB, on a machine with 426 MB.
+- **Memory.** 48 MB at start and 56 MB after serving, against 2.6 MB, on a
+  machine with 426 MB.
 - **Computing.** Rust is 1.8–7.7× faster; the gap is smallest where the work
   is mostly `cos`, `exp` and square roots, which the Pi 1's VFPv2 floating
   point unit does slowly in either language.
@@ -154,11 +155,16 @@ version, with native Rust for reference. Warm best of three.
 | Encode | 104 ms | 82 ms | 73 ms |
 | Flow | 128 ms | 103 ms | 52 ms |
 
-**Same bits everywhere.** Every checksum agrees between TypeScript, WASM and
-native Rust, on the Mac and on the Pi, including the flow generator, which
-uses `cos` and `exp`. The Pi's native maths library and the pure-Rust `libm`
-crate give the same bits as the Mac and the browser for this workload; the
-engine uses `libm` so that this holds by construction, not by luck.
+**Same bits everywhere, for the planner and the encoder.** Every checksum
+agrees between TypeScript, WASM and native Rust, on the Mac and on the Pi:
+for the plan and the encoding, the same FNV hash over 7.6 million records.
+The flow generator's sums agree too, but they prove less than they seem:
+they are two sums of final coordinates, compared to 1e-6, and a review
+(2026-12-04) found them unchanged when 5 % of the `cos` and `exp` results
+were changed by one bit. The results files hold only the platform maths
+variant. Bit-identity for `cos`, `exp` and the like is therefore expected
+by construction from the pure-Rust `libm` crate, which the engine uses, and
+the engine's golden test (`PLAN.md` §3) is what will show it.
 
 **Not measured here:** a real browser on a phone (Node's V8 stands in for
 Chrome); Safari's JavaScriptCore; and the real bridge with real motors,
@@ -167,3 +173,12 @@ which this benchmark replaces with `mock_bridge.py`.
 **Also found:** `BridgeClient.run()` takes the whole drawing as an array of
 tuples. A 7.6-million-record drawing in that form would not fit in the Pi
 1's memory, so the real player must stream records from the file in chunks.
+
+**Found in review (2026-12-04):** the encoder here produces 96 records with
+a gap of 0 µs among the 7.6 million. They occur where one motor's first step
+in a segment falls on the same tick as the other motor's last step in the
+segment before. The real bridge refuses any record under 30 µs and ends the
+run with a fault. Both stream clients lift gaps under 50 µs to 50 µs, and
+the mock bridge does not read records, so the benchmark never showed it.
+The engine's encoder must merge same-tick steps across segment boundaries
+too (`PLAN.md` §3).
