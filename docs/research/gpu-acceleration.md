@@ -6,7 +6,7 @@
 
 On the Mac and the phone, yes, for a few steps. On the Pi 1, no.
 
-In the browser, WebGPU compute suits four kinds of work: image preprocessing chains, stippling, particle flows and ML line models. These ran 10–100x faster than WASM in tests on the M4 Pro. WebGPU cannot help the steps that must match bit for bit between preview and plotter. WGSL float maths is not reproducible by spec, and in tests it moved greedy drawings by hundreds of pixels.
+In the browser, WebGPU compute suits four kinds of work: image preprocessing chains, stippling, particle flows and ML line models. On the M4 Pro, chained image filters and particle flows ran 14–100x faster than WASM (measured; a single Sobel pass only about 2x); stippling and ML models are expected to gain too (estimated, or published for other hardware). WebGPU cannot help the steps that must match bit for bit between preview and plotter. WGSL float maths is not reproducible by spec, and in tests it moved greedy drawings by hundreds of pixels.
 
 The Pi 1's VideoCore IV can give about 10x on batch maths that suits it. But under the Pi's `vc4-kms-v3d` driver there is no supported way to run compute on it. It also rounds differently from the CPU, it can write anywhere in RAM next to pigpio, and the Pi-side work is not parallel anyway.
 
@@ -147,7 +147,7 @@ Rules:
 4. Record the wall time, the cold compile time, and how the result compares with the WASM output (the differing bits, or the step at which it diverges).
 5. Apply a decision rule. A suggested one: if WASM with SIMD and threads keeps each interactive step under about 100 ms on the phone, skip the GPU. Otherwise add WebGPU for exactly the stages that miss.
 
-The same run also shows which math mode Safari uses. The research kernels are in `/private/tmp/claude-501/-Users-jk-Developer-personal-retraject/802d4161-916b-4868-aff0-1d6656659e7b/scratchpad/gpubench` (a scratch folder that may be cleared).
+The same run also shows which math mode Safari uses. The research kernels were written in a scratch folder of the research session and are not kept in this repository; the experiment rebuilds them.
 
 **When the Pis are back on.** Time the Rust step encoder and the journal fold on the Pi 1 B+. The claim that the CPU is fast enough (1–3 s to encode 7.6M steps, against 25 minutes of drawing) is only an estimate. *Measured since, in [`bench/runtime`](../../bench/runtime/README.md): 7.3 s to encode the 7.6 million records of a 42-minute drawing, and 2.4 s to fold the journal. That is slower than the estimate, and still small against the drawing.* Optionally, on the spare Pi only, build `hello_fft` from the archived userland with the overlay removed. That shows whether the mailbox route still works on Trixie.
 
