@@ -137,6 +137,13 @@ class Run:
         self.records = 0
         self.elapsed_us = 0
         self.worst_load = 0.0  # build time / play time of the slowest wave
+        self.worst_long_load = 0.0  # the same over waves of at least 100 ms (short waves inflate it)
+        self.build_s = 0.0  # time spent building and uploading waves
+        self.play_us = 0  # motion handed to pigpio
+        self.play_end = None  # perf_counter time at which the motion handed over so far ends
+        self.least_queued_s = None  # least motion still queued when a new wave was handed over
+        self.handovers = 0
+        self.thin_handovers = 0  # hand-overs with less than 100 ms of motion queued
         self.player: asyncio.Task | None = None
         self.wake = asyncio.Event()
 
@@ -269,8 +276,25 @@ class Bridge:
                     if wave is None:
                         break
                     self.exec.submit(wave)
-                    load = (time.perf_counter() - t0) * 1e6 / max(wave.duration_us, 1)
+                    t1 = time.perf_counter()
+                    load = (t1 - t0) * 1e6 / max(wave.duration_us, 1)
                     run.worst_load = max(run.worst_load, load)
+                    if wave.duration_us >= 100_000:
+                        run.worst_long_load = max(run.worst_long_load, load)
+                    run.build_s += t1 - t0
+                    run.play_us += wave.duration_us
+                    if run.play_end is None:
+                        run.play_end = t1
+                    else:
+                        queued = run.play_end - t1
+                        run.handovers += 1
+                        run.thin_handovers += queued < 0.1
+                        if queued < 0.1:
+                            log.warning("thin hand-over: %.0f ms of motion queued (wave built in %.0f ms, plays %.0f ms)",
+                                        queued * 1000, (t1 - t0) * 1000, wave.duration_us / 1000)
+                        if run.least_queued_s is None or queued < run.least_queued_s:
+                            run.least_queued_s = queued
+                    run.play_end = max(run.play_end, t1) + wave.duration_us / 1e6
                     run.active.append(wave)
                     run.any_submitted = True
                     if wave.chunks_consumed:
@@ -321,6 +345,12 @@ class Bridge:
                  run.elapsed_us / 1e6, run.pulses, run.net, "" if exact else " (position not exact)")
         # Building a wave must take less time than playing one; above ~50 % the Pi is close to underrunning.
         log.info("busiest wave: built in %.0f %% of its play time", run.worst_load * 100)
+        if run.play_us:
+            log.info("waves of 100 ms or more: busiest built in %.0f %% of its play time; all waves: %.0f %% "
+                     "(build time / play time)", run.worst_long_load * 100, run.build_s * 1e6 / run.play_us * 100)
+        if run.least_queued_s is not None:
+            log.info("least motion queued at a hand-over: %.0f ms; %d of %d hand-overs under 100 ms",
+                     run.least_queued_s * 1000, run.thin_handovers, run.handovers)
         if notify:
             try:
                 await ws.send(P.done(status, exact, run.records, run.elapsed_us, run.pulses, run.net))
