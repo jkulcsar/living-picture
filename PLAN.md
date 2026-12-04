@@ -10,7 +10,10 @@ checked it against the benchmark, the research and the bridge's code; its
 findings are applied.*
 
 **Status, 2026-12-04:** S0 is done. The record-rate test of S4a has its
-first results (§7), and HTTPS on the LAN is set up for the Mac (§6).
+first results (§7), and HTTPS on the LAN is set up for the Mac (§6). S1's
+items 1 and 2 are done: the golden maths test agrees on the four targets
+(the Mac, V8, Safari on the phone, arm32v6-01), and `npm test` also runs it
+in WebKit on the Mac (`crates/engine/README.md`). Item 3 is next.
 Decisions so far are in §13. The open questions in §14 need answers before
 or during S1 and S2.
 
@@ -117,7 +120,7 @@ imported paths ───┘   clip, simplify,    join,         CoreXY, pen     b
 | Crate | What it is |
 |---|---|
 | `engine` | the library: no I/O, no clock, no threads; everything in this section |
-| `engine-wasm` | the browser's thin interface: a few plain `extern "C"` exports with no glue code, as in `bench/runtime/rust/src/lib.rs` (82 KB there, with scalar arguments only). Paths, images and records will cross as byte buffers in WebAssembly memory (alloc, free, call); S1 builds and tests that first. `wasm-bindgen` only if it grows awkward |
+| `engine-wasm` | the browser's thin interface: a few plain `extern "C"` exports with no glue code, as in `bench/runtime/rust/src/lib.rs` (82 KB there, with scalar arguments only). Paths, images and records cross as byte buffers in WebAssembly memory (alloc, free, call), built and tested in S1 (ABI 1, documented in its `lib.rs`). `wasm-bindgen` only if it grows awkward |
 | `frame` | the frame service (§5), using `engine` natively |
 | `lp` | a command line for the Mac: any engine stage on files, photos included. For tests, batch runs and the Cooper-mode check in §4.3 |
 
@@ -130,7 +133,13 @@ imported paths ───┘   clip, simplify,    join,         CoreXY, pen     b
 - seeded integer random numbers: mulberry32, as in the generator prototype,
   so a prototype seed gives the same random stream, and the same
   picture when run at the prototype's area (the S1 gate);
-- no relaxed SIMD, and no result that depends on hash-map iteration order;
+- no relaxed SIMD, and no result that depends on an order the machine
+  picks: hash-map iteration, or the order an unstable sort leaves equal
+  elements in. No float operation whose result is the target's choice
+  either: `algebraic_*`, float `max`/`min` on signed zeros. The clippy list
+  refuses all of these but relaxed SIMD, which nothing enables; a test
+  checks the WebAssembly module declares no SIMD (measured in S1:
+  `crates/engine/README.md`);
 - integers wherever a result is stored: paths in micrometres, step ticks.
 
 **Tests:**
@@ -159,7 +168,9 @@ imported paths ───┘   clip, simplify,    join,         CoreXY, pen     b
 worker cannot read a "cancel" message meanwhile; a shared cancel flag would
 need SharedArrayBuffer, which only the HTTPS app has (§6). So long stages
 (the sketcher, 2-opt, sweeps) work in steps: `start` returns a job,
-`step(job, n)` runs n iterations and returns progress and new strokes,
+`step(job, n)` runs at most n iterations (it ends early where the cost of
+an iteration changes, and reports the new part, so the worker sizes the
+next step afresh) and returns progress and new strokes,
 `finish` returns the result. The worker sizes n to about 30–50 ms, posts a
 preview between steps, and cancels by dropping the job. The result must not
 depend on n; the golden test runs each job with two step sizes.
@@ -241,7 +252,10 @@ fineliner families, an hour or more for sweeps.
 Because they are in the engine, a curator on the Pi can later generate
 pictures without the app (S8). That is slow there: the benchmark's small
 flow (1,000 particles, 200 steps) took 6.4 s with the platform's maths library,
-127 times the Mac's time (`libm` on the Pi is measured in S1), and a full
+127 times the Mac's time. `libm` doesn't make it slower: run again in S1,
+side by side, the flow took 5.7 s with `libm` and 6.0 s with glibc's
+(`bench/runtime/README.md`), and a `libm` call costs 0.6–1.5 µs on the
+Pi 1 (`crates/engine/README.md`). A full
 sweep should take minutes. It runs between drawings, at low
 priority.
 
@@ -718,9 +732,11 @@ Pi 1's numbers decided Rust.
 1. The Cargo workspace (`engine`, `engine-wasm`, `frame` as a stub, `lp`),
    the app's skeleton (Vite, Preact, the Web Worker), and one command that
    runs every test: Rust, the golden test through WebAssembly, vitest and
-   the type check. CI once the repository is on GitHub.
+   the type check. CI once the repository is on GitHub. *(Done; `npm
+   test` also builds the app and runs the bridge's Python tests.)*
 2. Through `engine-wasm`, from the Web Worker: one call that passes buffers
-   in and out, and one resumable job that is cancelled.
+   in and out, and one resumable job that is cancelled. *(Done: ABI 1 in
+   `crates/engine-wasm/src/lib.rs`, the worker in `app/src/worker.ts`.)*
 3. Paths, the composer, order, captions, the motion planner with the
    budget, and the ink preview (with assumed constants until the first
    scan).

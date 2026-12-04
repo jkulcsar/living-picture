@@ -166,6 +166,24 @@ variant. Bit-identity for `cos`, `exp` and the like is therefore expected
 by construction from the pure-Rust `libm` crate, which the engine uses, and
 the engine's golden test (`PLAN.md` §3) is what will show it.
 
+**The flow with `libm` (S1, 2026-12-04).** The `flow-libm` task is the
+flow with every `cos` and `exp` through `libm` instead of the platform's
+maths, run side by side with `flow`, release builds:
+
+```sh
+ssh arm32v6-01 'cd ~/lp-bench && for t in flow flow-libm; do nice -n 10 ./lp-bench $t 1000 200; done'
+for t in flow flow-libm; do ./dist/lp-bench-mac $t 1000 200; done
+```
+
+| Machine | `flow` (glibc's or Apple's maths) | `flow-libm` |
+|---|---|---|
+| arm32v6-01 (Pi 1 B+) | 6.0 s | 5.7 s |
+| Mac mini | 49 ms | 58 ms |
+
+So `libm` costs nothing on the Pi 1 and a little on the Mac. (The 6.4 s
+above is an earlier run of the same `flow`.) The engine's golden test then
+showed the bits agree: `crates/engine/README.md`.
+
 **Not measured here:** a real browser on a phone (Node's V8 stands in for
 Chrome); Safari's JavaScriptCore; and the real bridge with real motors,
 which this benchmark replaces with `mock_bridge.py`.

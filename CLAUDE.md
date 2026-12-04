@@ -10,11 +10,18 @@ without asking.
 ## Commands
 
 ```sh
-npm test                 # vitest: the modules copied from retraject
-npm run typecheck
+npm test                 # every test: rustfmt, clippy, cargo test, lp golden, vitest (golden in V8), tsc, the build + golden in WebKit, the bridge's Python tests
+npm run vitest           # vitest alone (watch mode); builds the WebAssembly engine first
+npm run golden:pi        # the golden test on arm32v6-01
+npm run golden:webkit    # the golden test in Playwright's WebKit (Safari's engine), part of npm test
+npm run serve            # the app over https://mac.lp.<domain>/ (port 443); /#golden posts a report to test-results/
 bench/runtime/build.sh   # the runtime benchmark, Mac and Pi 1 builds
 ```
 
+- The workspace is `crates/` (`engine` is `no_std`; `engine-wasm` is the
+  ABI, documented in its `lib.rs`), the app is `app/`. A change that moves
+  the golden fingerprint needs a new engine version
+  (`crates/engine/README.md`).
 - Rust lives in `~/.cargo/bin`, which isn't always on PATH in the tool's shell:
   `export PATH="$HOME/.cargo/bin:$PATH"`.
 - For the Pi 1 (ARMv6), cross-compile with
