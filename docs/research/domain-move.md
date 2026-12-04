@@ -143,3 +143,26 @@ Six independent checkers tried to refute the claims the recommendation rests on,
 - **Porkbun:** prices, key restrictions (domain, permission, IPv4/IPv6 ranges, per-domain opt-in), external nameservers and DS records, and free WHOIS privacy are confirmed. A "DNS-only" key can rewrite every record in an allowed zone, and it cannot change nameservers or DS records, which need the domains scope.
 - **Infomaniak:** confirmed that a token has no zone or domain field. A possible workaround, untested: a second user restricted to one domain, whose tokens reach only that domain.
 - **Hetzner:** confirmed: "Currently, Hetzner Console does not include support for DNSSEC".
+
+## What the actual move showed, 2026-12-04
+
+- **ChangeIP empties a zone as soon as the registrar's nameservers point
+  elsewhere.** Both domains' zones at ChangeIP were left with only a SOA
+  record, with no MX, NS or TXT, within minutes of the switch. So there is
+  no fallback zone at ChangeIP, as step 3 of the migration order assumed.
+  A resolver that still holds the old delegation gets "no such record"
+  instead of the old answers.
+- **1.1.1.1 kept the old delegation; Google, Quad9 and OpenDNS did not.**
+  After the .com switch, 1.1.1.1 answered "no MX" from ChangeIP's emptied
+  zone. Its public purge form (https://one.one.one.one/purge-cache/, per
+  name and record type) fixed it at once. Google's resolver has a similar
+  tool (https://dns.google/cache).
+- **So, for a domain that carries mail:** prepare the zone at Cloudflare
+  and check it record by record first, switch the nameservers when a short
+  gap does the least harm, then purge the public resolvers' caches for the
+  MX, NS and TXT records right away and check them.
+- **Nameservers belong to the registrar, not the zone.** NS records edited
+  in ChangeIP's DNS Manager don't move the delegation; only the domain's
+  nameserver setting does, with the Registrar Lock off.
+- **The transfer email** from the losing registrar offers only a way to
+  stop the transfer; silence approves it after five days.
