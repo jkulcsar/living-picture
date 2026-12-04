@@ -28,6 +28,9 @@ pub trait Job {
     type Output;
 
     /// Runs at most `n` units of work. `step(0)` only reports progress.
+    /// A job whose unit can't be split may say otherwise: the compose job
+    /// prepares a path whole, so a step that starts on a path of more than
+    /// `n` points does that path's points (`picture::ComposeJob`).
     ///
     /// The caller sizes `n` from the last step's time, so a step ends early
     /// where a new part begins (where the cost of a unit changes): otherwise

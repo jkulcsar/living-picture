@@ -12,9 +12,19 @@ extern crate alloc;
 #[cfg(test)]
 extern crate std;
 
+pub mod caption;
+pub mod compose;
+pub mod geom;
 pub mod golden;
 pub mod hash;
+pub mod ink;
 pub mod job;
+pub mod ledger;
+pub mod order;
+pub mod paths;
+pub mod picture;
+pub mod plan;
+pub mod profile;
 pub mod rand;
 
 /// The engine version. A recipe regenerates the same paths only under the

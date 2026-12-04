@@ -30,6 +30,9 @@ use crate::hash::Fnv1a32;
 use crate::job::{Job, Progress};
 use crate::rand::Mulberry32;
 
+/// The test picture, which the golden test will take up.
+pub mod picture;
+
 /// The expected fingerprint, with the engine version it belongs to.
 pub const GOLDEN_JSON: &str = include_str!("../golden.json");
 
