@@ -7,9 +7,31 @@ Mac (through [`lp`](../lp/src/main.rs), later the frame service). What the
 browser previews is what the Pi draws, because both run the same code and
 get the same bits.
 
-So far it holds the foundations of S1: mulberry32, FNV-1a, resumable jobs
-and the golden fingerprint. Paths, the composer, order, the planner and the
-generators follow (S1 items 3–4).
+So far it holds S1's items 1 to 3: the foundations (mulberry32, FNV-1a,
+resumable jobs, the golden fingerprint) and a picture's way from its paths
+to the paper: the composer, order, captions, the motion planner with the
+budget, and the ink preview. The generators follow (S1 item 4).
+
+## The modules
+
+| Module | What it holds |
+|---|---|
+| [`geom.rs`](src/geom.rs) | points and rectangles in integer micrometres, within ±2³⁰ µm |
+| [`paths.rs`](src/paths.rs) | paths, one pen each, and `paths.bin` version 1, their frozen form (its TypeScript twin is `app/src/engine/paths.ts`) |
+| [`profile.rs`](src/profile.rs) | the frame profile; `Profile::a3` holds S1's assumed constants |
+| [`ledger.rs`](src/ledger.rs) | the ink cap: how much line each 5 mm cell holds, against each pen's cap |
+| [`compose.rs`](src/compose.rs) | the composer: clip to the picture, simplify (Douglas–Peucker to 0.1 mm, in windows of 1,024 points), cap (a run the cap would cut shorter than 2 mm gives its ink back) |
+| [`order.rs`](src/order.rs) | merge (ends within 50 µm), drop (off by default), greedy order, 2-opt over 16 neighbours, join (gaps up to 0.3 mm); its links go through the ledger |
+| [`picture.rs`](src/picture.rs) | `ComposeJob`: a picture and its caption through the composer and order, as one resumable job |
+| [`plan.rs`](src/plan.rs) | the motion planner: the runtime benchmark's look-ahead planner, with Klipper's centripetal limit added; the budget |
+| [`caption.rs`](src/caption.rs) | captions in Hershey's Roman Simplex: fitted to their box, at least 2 mm high, cut with "..." below that |
+| [`ink.rs`](src/ink.rs) | the ink preview: each pen's density per pixel, and the paper's colour dimmed by `exp(−Σ absorb·density)` |
+| [`job.rs`](src/job.rs), [`rand.rs`](src/rand.rs), [`hash.rs`](src/hash.rs) | resumable jobs, mulberry32, FNV-1a |
+| [`golden.rs`](src/golden.rs), [`golden/picture.rs`](src/golden/picture.rs) | the golden fingerprint |
+
+Each module's doc says what it does, how, and why, with the measurements
+behind its choices. [`FROM_RETRAJECT.md`](../../FROM_RETRAJECT.md) lists what
+was ported from the prototype and the benchmark.
 
 ## Same bits everywhere, and what enforces it
 
@@ -45,12 +67,38 @@ it belongs to:
    over the results, each value as its eight bytes, with every NaN as one
    quiet NaN (WebAssembly leaves a NaN's sign and payload to the machine).
    The doc comment of `Inputs` specifies the inputs exactly.
+3. **The picture** ([`golden/picture.rs`](src/golden/picture.rs)): 1,200
+   random walks from mulberry32 (seed 2026) and a caption, through the
+   compose job, the planner and the ink preview at 2 px/mm. The walks are
+   made to give every stage work: some start outside the picture and are
+   clipped; every tenth is a tight knot at the centre with pen 0, whose cell
+   would hold 8 times its cap; every thirteenth is a dot and every
+   eleventh a stroke of 0.1 mm, which go through order, the plan and the
+   preview as the app's do; every fifth uses pen 1; every seventh is cut
+   into three pieces that come at the end, the middle one reversed, for
+   merge to join. The fingerprint holds each stage's result:
+   - the input, the caption and the composed paths: counts and a hash of
+     their `paths.bin`;
+   - the composed paths less those under 0.5 mm, as order's drop stage
+     (off by default) leaves them;
+   - the ledger, measured from the composed paths: its fullest cell, the
+     cells over the cap, which must be none, a hash of every cell, and
+     whether the ledger the compose job kept agrees;
+   - the plan: counts, a hash over every field of every segment and pen
+     event, the time and its three parts, the lengths, the lifts, and
+     whether the planner that keeps only the budget gives the same one;
+   - the ink preview: a hash of each pen's densities and of the RGBA.
+
+   Floats are written as their shortest decimal strings, so no JSON parser
+   rounds them. The picture has its own profile and options, copies of
+   `Profile::a3`'s values and the defaults, so refitting those doesn't move
+   it.
 
 The fingerprint runs as a **resumable job**, and every target computes it
 three ways: in one go, in steps of a fixed size, and in steps of another
 size (`lp`: 1,000 and 65,521; the browser: 1,000, and the sizes `runJob`
 picks: from 1,000 units, up to 4× a step towards 40 ms, afresh at each
-part; 41 steps of up to 1,024,000 units at these sizes, each well under
+part; about 60 steps of up to 1,024,000 units at these sizes, each under
 40 ms). All three must equal `golden.json`. Around it, the WebAssembly side
 also checks that buffers pass in and out intact (mulberry32 against the
 prototype's JavaScript, value by value; 16 MB of `sin` each way in one call
@@ -60,8 +108,9 @@ the instance and a new one starts clean, and that no job or memory is left
 behind.
 
 A step ends early where a new part of the job begins (mulberry32, then each
-function), since a unit's cost changes there, and reports the part the next
-unit belongs to; when it changes, the browser sizes the next step afresh.
+function, then each stage of the picture), since a unit's cost changes
+there, and reports the part the next unit belongs to; when it changes, the
+browser sizes the next step afresh.
 Without that, the step that crossed into the maths took 253 ms for a 40 ms
 target. (A short step alone isn't the signal: a step can end exactly where
 a part begins, and then the next one ran 156 ms.)
@@ -90,6 +139,45 @@ back, `npm run golden:webkit` fails the cancel check as the phone did,
 while vitest in V8 stays green. So `npm test` runs the engine check in
 WebKit too ([`scripts/golden-webkit.ts`](../../scripts/golden-webkit.ts)),
 with the same verdict as the LAN server.
+
+### Results, 2026-12-04 (engine 0.2.0)
+
+Engine 0.2.0 adds the test picture (part 3). Every target computed the
+same fingerprint, in every way it was asked to:
+
+| Target | Result | Fingerprint, one go |
+|---|---|---|
+| Mac mini (M-series), native, debug and release | agrees; 211 unit tests pass in the debug build, 210 in release (one checks a debug assertion), one ignored | 57 ms (release) |
+| V8: Node 24.22 | agrees, all checks pass | — |
+| V8: headless Chrome 158 on the Mac, over HTTPS, in the worker | agrees, all checks pass | 103 ms |
+| WebKit 27.2 (Playwright's) on the Mac, in the worker | agrees, all checks pass | 91 ms |
+| Safari 27.2 on the iPhone, over HTTPS, in the worker | agrees, all checks pass | 98 ms |
+| arm32v6-01 (Pi 1 B+, ARMv6, 700 MHz), release | agrees; 210 unit tests pass, one ignored | 6,097 ms |
+
+The ignored test is the planner's finely sampled straight line in 40
+directions (about 4 s in a debug build); the default run has 4 of them. Chrome on the iPhone,
+which runs on Safari's WebKit, wasn't run for 0.2.0.
+
+The picture's stages, in milliseconds (`lp golden` on the Mac and the Pi,
+the page's report on the iPhone):
+
+| Stage | Mac, native | iPhone, Safari | arm32v6-01 |
+|---|---:|---:|---:|
+| make the test picture | 2.8 | 3.2 | 242 |
+| clip, simplify, cap | 2.4 | 3.4 | 448 |
+| merge | 0.2 | 0.2 | 45 |
+| greedy order | 0.1 | 0.2 | 18 |
+| 2-opt lists | 1.5 | 1.6 | 73 |
+| 2-opt | 0.5 | 1.8 | 83 |
+| join | 1.0 | 2.1 | 193 |
+| plan: the planner, then the budget alone | 10.2 | 13.1 | 689 |
+| ink: each pen's density, then the preview, at 2 px/mm (840 × 594) | 18.6 | 21.3 | 2,654 |
+| all of them | 37.3 | 46.8 | 4,444 |
+
+The cancel check stopped the job 73–75 ms after the cancel was due in
+WebKit and Chrome on the Mac (Chrome took 73–75 ms with 0.1.0 too), and
+33 ms on the iPhone (73 ms in each of its four 0.1.0 runs). The check
+allows 250 ms.
 
 ### Results, 2026-12-04 (engine 0.1.0)
 
@@ -121,6 +209,56 @@ overstates what a dependent computation sees. Against the platform's maths
 `libm` costs nothing: the benchmark's flow (1,000 particles, 200 RK4 steps)
 took 5.7 s with `libm` and 6.0 s with glibc's (on the Mac 58 ms and 49 ms;
 recorded in [`bench/runtime/README.md`](../../bench/runtime/README.md)).
+
+## Known limits
+
+Each is stated, with its numbers, in the module's doc:
+
+- **The ink preview** (`ink.rs`) uses assumed constants until the scan of
+  the ink test sheet (S2), which will also settle two limits. Corners and
+  loops tighter than a few line widths read too dark inside and too light
+  outside (each segment is a rectangle with butt ends; the caption's full
+  stop reads 2.7 layers at 8 px/mm). Partial coverage previews darker,
+  most below about 3 px/mm: a hatch covering half the paper reflects 0.55
+  of the paper's light, and the preview gives 0.30 at 2 px/mm and 0.51 at
+  20.
+- **The centripetal limit** (`plan.rs`) takes its angles over 0.25 mm, so
+  rounding to the micrometre doesn't slow straight lines. It holds for
+  curves whose features are larger than that (radii from about 0.5 mm);
+  a wiggle tighter than that gets only the junction deviation's bound, as
+  in the benchmark. The composer's simplification to 0.1 mm keeps such
+  wiggles out. An exact reversal of short steps far from the origin can
+  pass at a speed of rounding noise (up to about 10⁻⁴ mm/s) instead of 0.
+- **The benchmark's twin** (the planner without the centripetal limit,
+  for the tests only) gives the benchmark's bits for drawings with no
+  corner within 0.081° of a reversal; its pinned drawing has none.
+- **Lengths in the plan** come from the points' mm values, so they carry
+  their rounding: 6·10⁻¹¹ of a 1 µm step on A3, 2.3·10⁻⁷ at 2³⁰ µm.
+- **`plan` returns the whole plan at once**, 128 bytes a segment
+  (`budget` keeps none of it). The planner works path by path, each path
+  starting and ending at rest, so S4b can hand the bridge one path at a
+  time.
+- **The compose job never splits a path:** a step that starts on a path
+  longer than its budget runs that path whole, and can't be cancelled
+  meanwhile. Simplifying costs most on a path that keeps every point: a
+  zigzag of two million points took 6 s in one step in V8 on the Mac as a
+  fresh instance's first job, 1.4–1.6 s once V8 had optimised the module
+  (a spiral as long, 0.2 s). Single-line pictures (S2's photo styles) may
+  need the stage made resumable within a path.
+- **The browser takes pictures of up to half a million paths and two
+  million points** (`engine-wasm`'s `LIMITS`; a composed picture may hold
+  up to three million, and a caption is held to what `lp_caption` makes),
+  so every call stays within 170 MB of WebAssembly memory (measured in
+  V8; the module's doc lists each call). What a phone allows hasn't been
+  measured. `lp_budget` and `lp_ink` are meant for composed pictures: on
+  raw input they can take seconds in one call.
+- **The cap judges a closed path's first and last runs apart**, so what it
+  leaves of a small ring over the cap can depend on where the ring starts
+  (`compose.rs`, `cap_path`).
+- **Order's first estimate** (`order.rs`, `POPS_PER_PATH`) is set for
+  random strokes, the slowest kind to order. For regular pictures of
+  200,000 paths and more it is 2 to 6 times too high: a progress bar stops
+  short, then jumps to the end.
 
 ## A new engine version
 

@@ -11,9 +11,12 @@ findings are applied.*
 
 **Status, 2026-12-04:** S0 is done. The record-rate test of S4a has its
 first results (§7), and HTTPS on the LAN is set up for the Mac (§6). S1's
-items 1 and 2 are done: the golden maths test agrees on the four targets
-(the Mac, V8, Safari on the phone, arm32v6-01), and `npm test` also runs it
-in WebKit on the Mac (`crates/engine/README.md`). Item 3 is next.
+items 1 to 3 are done: the engine has the composer, order, captions, the
+motion planner with the budget and the ink preview (engine 0.2.0, ABI 2).
+The golden test, now with a test picture through all of them, agrees on the
+four targets (the Mac, V8, Safari on the phone, arm32v6-01), and `npm test`
+also runs it in WebKit on the Mac (`crates/engine/README.md`). Item 4 is
+next.
 Decisions so far are in §13. The open questions in §14 need answers before
 or during S1 and S2.
 
@@ -120,7 +123,7 @@ imported paths ───┘   clip, simplify,    join,         CoreXY, pen     b
 | Crate | What it is |
 |---|---|
 | `engine` | the library: no I/O, no clock, no threads; everything in this section |
-| `engine-wasm` | the browser's thin interface: a few plain `extern "C"` exports with no glue code, as in `bench/runtime/rust/src/lib.rs` (82 KB there, with scalar arguments only). Paths, images and records cross as byte buffers in WebAssembly memory (alloc, free, call), built and tested in S1 (ABI 1, documented in its `lib.rs`). `wasm-bindgen` only if it grows awkward |
+| `engine-wasm` | the browser's thin interface: a few plain `extern "C"` exports with no glue code, as in `bench/runtime/rust/src/lib.rs` (82 KB there, with scalar arguments only). Paths, images and records cross as byte buffers in WebAssembly memory (alloc, free, call), built and tested in S1 (ABI 2 since S1 item 3, documented in its `lib.rs`). `wasm-bindgen` only if it grows awkward |
 | `frame` | the frame service (§5), using `engine` natively |
 | `lp` | a command line for the Mac: any engine stage on files, photos included. For tests, batch runs and the Cooper-mode check in §4.3 |
 
@@ -149,7 +152,8 @@ imported paths ───┘   clip, simplify,    join,         CoreXY, pen     b
   2. an FNV hash over every byte of the frozen paths of each generator
      family and of the sketcher, never a sum (the benchmark's flow checksum,
      a sum of coordinates, stayed the same when 5 % of its `cos` and `exp`
-     results were changed by one bit);
+     results were changed by one bit), and of a test picture through the
+     composer, order, the planner and the ink preview (since S1 item 3);
   3. run natively on the Mac, as WebAssembly in V8 and in Safari on the
      phone, and natively on arm32v6-01. All must agree. The engine version
      changes whenever a golden hash changes.
@@ -184,10 +188,14 @@ depend on n; the golden test runs each job with two step sizes.
   simplifying to 0.05–0.1 mm, joining ends, and the ink cap: a ledger of
   line per 5 mm cell across all pens. About 45 mm for a fineliner; the
   ballpoint's comes from the hardware plan's stack test.
-- **Order.** Merge touching ends, drop dots, greedy nearest-neighbour with
-  reversal on a uniform grid, then a neighbour-list 2-opt. Measured on 5,000
-  strokes: 94–99.5 % less pen-up travel in milliseconds, then 17–23 % more in
+- **Order.** Merge touching ends, greedy nearest-neighbour with reversal on
+  a uniform grid, then a neighbour-list 2-opt. Measured on 5,000 strokes:
+  94–99.5 % less pen-up travel in milliseconds, then 17–23 % more in
   13–52 ms. Optional pen-down joins for short gaps over dark areas.
+  Dropping strokes under 0.5 mm is an option for photo drawings, where each
+  costs a pen lift in a light area (`docs/research/raster-to-line.md`); a
+  picture's own dots and short strokes stay by default, and so do a
+  caption's.
 - **Captions.** Family, parameters, seed and date in the margin, in a
   single-stroke Hershey font; photos and CAD files are captioned with
   their style or file name. The caption's ink counts in the ledger and its
@@ -198,7 +206,11 @@ depend on n; the golden test runs each job with two step sizes.
 - **Motion planner.** Look-ahead with constant acceleration: trapezoidal
   speed profiles, corner speeds from a junction deviation of 0.05 mm, pen
   up and down as events at rest. The benchmark's planner
-  (`bench/runtime/rust/src/plan.rs`) is its seed. It also produces the
+  (`bench/runtime/rust/src/plan.rs`) is its seed. S1 added Klipper's
+  centripetal limit, since the junction deviation alone took a circle in
+  short chords at 2.5 times the acceleration sideways; taken over a
+  0.25 mm baseline, so rounding to the micrometre doesn't slow straight
+  lines, it makes the benchmark's drawing 17 % slower. It also produces the
   **budget**: drawing time in minutes, line length and pen lifts. It is in
   the engine from S1, so every budget the studio shows is in real minutes.
 - **Encoder.** CoreXY step records for the bridge: motor A follows
@@ -735,11 +747,13 @@ Pi 1's numbers decided Rust.
    the type check. CI once the repository is on GitHub. *(Done; `npm
    test` also builds the app and runs the bridge's Python tests.)*
 2. Through `engine-wasm`, from the Web Worker: one call that passes buffers
-   in and out, and one resumable job that is cancelled. *(Done: ABI 1 in
-   `crates/engine-wasm/src/lib.rs`, the worker in `app/src/worker.ts`.)*
+   in and out, and one resumable job that is cancelled. *(Done: ABI 1, now 2,
+   in `crates/engine-wasm/src/lib.rs`, the worker in `app/src/worker.ts`.)*
 3. Paths, the composer, order, captions, the motion planner with the
    budget, and the ink preview (with assumed constants until the first
-   scan).
+   scan). *(Done: engine 0.2.0 and ABI 2, its modules listed in
+   `crates/engine/README.md`; the golden test's picture agrees on the four
+   targets.)*
 4. One generator family end to end, then the other six.
 5. The Studio screen, SVG import and SVG export.
 6. Housekeeping: once the repository is on GitHub, retraject's
