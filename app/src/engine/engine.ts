@@ -10,20 +10,25 @@ export interface Exports {
   lp_version(): number;
   lp_mulberry32(ptr: number, len: number): number;
   lp_libm(ptr: number, len: number): number;
+  lp_budget(ptr: number, len: number): number;
+  lp_ink(ptr: number, len: number): number;
+  lp_caption(ptr: number, len: number): number;
   lp_job_start(kind: number, ptr: number, len: number): number;
   lp_job_step(handle: number, n: number): number;
   lp_job_finish(handle: number): number;
   lp_job_drop(handle: number): number;
+  lp_job_part_name(kind: number, part: number): number;
   lp_jobs(): number;
   lp_panic_message(): number;
   lp_test_trap(): void;
 }
 
 /** The ABI version this file speaks. */
-export const ABI = 1;
+export const ABI = 2;
 
 /** Job kinds. */
 export const JOB_GOLDEN = 1;
+export const JOB_COMPOSE = 2;
 
 /** The maths probe's functions, in the engine's order (`Function::ALL`). */
 export const MATHS_FUNCTIONS = ["sin", "cos", "exp", "ln", "atan2", "pow", "hypot"] as const;
@@ -51,6 +56,29 @@ export interface Progress {
   finished: boolean;
   /** The part the next unit belongs to: when it changes, the next step is sized afresh (Job::step). */
   part: number;
+}
+
+/** A drawing's budget (the engine's `plan::Budget`), for the A3 profile. */
+export interface Budget {
+  /** Everything: drawing, travel and pen events. */
+  seconds: number;
+  minutes: number;
+  draw_s: number;
+  travel_s: number;
+  pen_s: number;
+  /** Line length. */
+  draw_mm: number;
+  travel_mm: number;
+  /** Pen lifts: one per path. */
+  lifts: number;
+  segments: number;
+}
+
+/** An ink preview: sRGB, 8 bits a channel, rows top to bottom. */
+export interface InkPreview {
+  width: number;
+  height: number;
+  rgba: Uint8ClampedArray;
 }
 
 /** A job's step: its progress, and whatever it made since the last step. */
@@ -93,13 +121,44 @@ export class Engine {
     return new Float64Array(out.buffer, out.byteOffset, out.byteLength / 8);
   }
 
+  /** The budget of a picture (paths.bin) in the A3 profile: drawing time, line length, pen lifts. */
+  budget(paths: Uint8Array): Budget {
+    return JSON.parse(decoder.decode(this.#call(this.exports.lp_budget, paths)));
+  }
+
+  /** The ink preview of a picture (paths.bin) over the A3 area, at 1 to 4 pixels a millimetre (`pxPerMm`). */
+  ink(paths: Uint8Array, pxPerMm: number): InkPreview {
+    // The engine refuses what's out of range; a fraction or a number past
+    // a u32 would otherwise reach it cut or wrapped.
+    if (!Number.isInteger(pxPerMm) || pxPerMm < 0 || pxPerMm > 0xffff_ffff) {
+      throw new RangeError(`the ink preview takes whole pixels per mm; got ${pxPerMm}`);
+    }
+    const input = new Uint8Array(4 + paths.byteLength);
+    new DataView(input.buffer).setUint32(0, pxPerMm >>> 0, true);
+    input.set(paths, 4);
+    const out = this.#call(this.exports.lp_ink, input);
+    const v = new DataView(out.buffer, out.byteOffset, out.byteLength);
+    const width = v.getUint32(0, true);
+    const height = v.getUint32(4, true);
+    if (out.byteLength !== 8 + 4 * width * height) throw new Error("ink: unexpected output size");
+    return { width, height, rgba: new Uint8ClampedArray(out.buffer, out.byteOffset + 8, 4 * width * height) };
+  }
+
+  /** A caption's strokes (paths.bin), set in the A3 profile's caption box. */
+  caption(text: string): Uint8Array {
+    return this.#call(this.exports.lp_caption, new TextEncoder().encode(text));
+  }
+
   /** Starts a job; returns its handle. */
   jobStart(kind: number, params: Uint8Array = new Uint8Array(0)): number {
     const out = this.#call((ptr, len) => this.exports.lp_job_start(kind, ptr, len), params);
     return new DataView(out.buffer, out.byteOffset, out.byteLength).getUint32(0, true);
   }
 
-  /** Runs at most `n` units of a job. */
+  /**
+   * Runs at most `n` units of a job, but for the compose job, which prepares a path whole: a step
+   * that starts on a path of more than `n` points does all of them.
+   */
   jobStep(handle: number, n: number): Step {
     const out = this.#result(() => this.exports.lp_job_step(handle, n >>> 0));
     const v = new DataView(out.buffer, out.byteOffset, out.byteLength);
@@ -112,9 +171,17 @@ export class Engine {
     };
   }
 
-  /** Runs the rest of a job and returns its result; the handle is then gone. */
+  /**
+   * Runs the rest of a job and returns its result; the handle is then gone. The compose job refuses
+   * a result past the ABI's result limits (an EngineError), and its handle is gone then too.
+   */
   jobFinish(handle: number): Uint8Array {
     return this.#result(() => this.exports.lp_job_finish(handle));
+  }
+
+  /** The name of a part of a job of `kind`, as `jobStep` numbers them. */
+  jobPartName(kind: number, part: number): string {
+    return decoder.decode(this.#result(() => this.exports.lp_job_part_name(kind >>> 0, part >>> 0)));
   }
 
   /** Cancels a job: true if there was one. */
@@ -234,6 +301,15 @@ export class EngineHost {
     })();
     return this.#starting;
   }
+}
+
+/** The compose job's parameters: a picture's paths.bin, and a caption's, if any. */
+export function composeParams(picture: Uint8Array, caption?: Uint8Array): Uint8Array {
+  const input = new Uint8Array(4 + picture.byteLength + (caption?.byteLength ?? 0));
+  new DataView(input.buffer).setUint32(0, picture.byteLength, true);
+  input.set(picture, 4);
+  if (caption) input.set(caption, 4 + picture.byteLength);
+  return input;
 }
 
 function bytes(a: ArrayBufferView): Uint8Array {

@@ -5,6 +5,7 @@
 use std::process::ExitCode;
 use std::time::Instant;
 
+use engine::golden::picture::{PictureJob, PicturePrint, part_name};
 use engine::golden::{self, Fingerprint, Function, GOLDEN_JSON, GoldenJob, MULBERRY32_SEEDS, Sizes};
 use engine::job::Job;
 use serde_json::{Value, json};
@@ -70,6 +71,24 @@ fn libm_ns(f: Function, samples: u32) -> f64 {
     ms(t) * 1e6 / f64::from(samples.max(1))
 }
 
+/// The picture part alone, its stages timed: (name, ms), in the order each
+/// first comes; order's stages come round for each pen and add up.
+fn picture_part(walks: u32) -> (PicturePrint, Vec<(&'static str, f64)>) {
+    let mut job = PictureJob::new(walks);
+    let mut times: Vec<(&'static str, f64)> = Vec::new();
+    while !job.progress().finished {
+        let name = part_name(job.progress().part);
+        let t = Instant::now();
+        // A step ends where a part begins.
+        job.step(u32::MAX);
+        match times.iter_mut().find(|(n, _)| *n == name) {
+            Some((_, ms_)) => *ms_ += ms(t),
+            None => times.push((name, ms(t))),
+        }
+    }
+    (job.finish(), times)
+}
+
 fn hex(h: u32) -> String {
     format!("{h:08x}")
 }
@@ -101,7 +120,7 @@ fn golden_test(as_json: bool) -> ExitCode {
 
     // Part by part, timed: mulberry32, then each function.
     let t = Instant::now();
-    let mulberry32 = golden::fingerprint(Sizes { mulberry32: sizes.mulberry32, samples: 0 }).mulberry32;
+    let mulberry32 = golden::fingerprint(Sizes { mulberry32: sizes.mulberry32, samples: 0, picture: 0 }).mulberry32;
     let mulberry32_ms = ms(t);
     let parts: Vec<(golden::FunctionPrint, f64)> = Function::ALL
         .into_iter()
@@ -112,6 +131,7 @@ fn golden_test(as_json: bool) -> ExitCode {
         })
         .collect();
     let libm: Vec<f64> = Function::ALL.into_iter().map(|f| libm_ns(f, sizes.samples)).collect();
+    let (picture, picture_ms) = picture_part(sizes.picture);
 
     // The job, in one go and in steps of each size.
     let t = Instant::now();
@@ -135,7 +155,9 @@ fn golden_test(as_json: bool) -> ExitCode {
         differences.push(format!("engine: golden.json is for {}, this is {}", golden["engine"], engine::VERSION));
     }
     let steps_agree = stepped.iter().all(|(_, f, _)| *f == once);
-    let parts_agree = mulberry32 == once.mulberry32 && parts.iter().zip(&once.maths).all(|((p, _), q)| p == q);
+    let parts_agree = mulberry32 == once.mulberry32
+        && parts.iter().zip(&once.maths).all(|((p, _), q)| p == q)
+        && once.picture.as_ref() == Some(&picture);
     let ok = differences.is_empty() && steps_agree && parts_agree;
 
     let expected = |path: &[&str]| path.iter().fold(&golden["fingerprint"], |v, k| &v[*k]).as_str().map(str::to_owned);
@@ -144,6 +166,9 @@ fn golden_test(as_json: bool) -> ExitCode {
         timings.insert("mulberry32".into(), json!(mulberry32_ms));
         for (p, t) in &parts {
             timings.insert(p.function.name().into(), json!(t));
+        }
+        for (name, t) in &picture_ms {
+            timings.insert((*name).into(), json!(t));
         }
         timings.insert("once".into(), json!(once_ms));
         let libm_ns: serde_json::Map<String, Value> =
@@ -188,6 +213,42 @@ fn golden_test(as_json: bool) -> ExitCode {
             );
         }
         println!("  (a part's time covers making its inputs, the calls and the hashes)");
+        let p = &picture;
+        let same = golden["fingerprint"]["picture"] == computed["picture"];
+        println!(
+            "  {:<11} {} walks, {} points in; {} paths, {} points out; {:.1} min, {} lifts  {}",
+            "picture",
+            p.walks,
+            p.input.points,
+            p.composed.paths,
+            p.composed.points,
+            p.plan.seconds / 60.0,
+            p.plan.lifts,
+            mark(same)
+        );
+        println!(
+            "  {:<11} fullest cell {:.1} % of its cap, {} over, the job's ledger {}; dropping paths under {} mm leaves {}",
+            "",
+            // Floored, so a cell just under the cap doesn't read 100 %.
+            (p.ledger.max_fill * 1_000 / engine::ledger::FULL) as f64 / 10.0,
+            p.ledger.cells_over,
+            if p.ledger.agrees { "agrees" } else { "DIFFERS" },
+            engine::golden::picture::DROP_UM as f64 / 1_000.0,
+            p.dropped.paths
+        );
+        println!(
+            "  {:<11} plan fnv {}, the budget alone {}; ink {} × {} fnv {} {}",
+            "",
+            hex(p.plan.fnv),
+            if p.plan.budget_agrees { "agrees" } else { "DIFFERS" },
+            p.ink.width,
+            p.ink.height,
+            hex(p.ink.density),
+            hex(p.ink.rgba)
+        );
+        let stages: Vec<String> =
+            picture_ms.iter().map(|(n, t)| format!("{} {t:.1}", n.trim_start_matches("picture: "))).collect();
+        println!("  {:<11} ms: {}", "", stages.join(", "));
         let steps: Vec<String> = stepped.iter().map(|(n, _, t)| format!("in steps of {n}: {t:.0} ms")).collect();
         println!(
             "  the job in one go: {once_ms:.0} ms; {}: {}",

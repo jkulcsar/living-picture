@@ -70,7 +70,7 @@ it("cancels a running job by a message, and answers the next request", async () 
 });
 
 it("passes an engine refusal on as an error", async () => {
-  await expect(client.job(JOB_GOLDEN, new Uint8Array(4)).result).rejects.toThrow(/0 or 8 bytes/);
+  await expect(client.job(JOB_GOLDEN, new Uint8Array(4)).result).rejects.toThrow(/0, 8 or 12 bytes/);
 });
 
 it("runs the golden test, posting each check and naming the files it runs from", async () => {

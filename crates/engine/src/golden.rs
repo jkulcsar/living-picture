@@ -1,7 +1,7 @@
 //! The golden fingerprint (PLAN.md §3): proof that every build of the engine
 //! computes the same bits, on the Mac, in V8, in Safari and on the Pi 1.
 //!
-//! Two parts, computed in this order:
+//! Three parts, computed in this order:
 //!
 //! 1. **mulberry32.** For each seed of [`MULBERRY32_SEEDS`], its first
 //!    `sizes.mulberry32` outputs; one FNV-1a hash over all of them, each as
@@ -15,12 +15,17 @@
 //!    NaN to the machine, so only "NaN" itself is comparable. The inputs'
 //!    hash separates a difference in how the inputs were made (integer and
 //!    IEEE arithmetic) from one in libm.
+//! 3. **The picture** ([`picture`]): a test picture of `sizes.picture`
+//!    random walks and a caption, through the compose job (clip, simplify,
+//!    the ink cap, order), the motion planner and the ink preview, with
+//!    hashes of what each gives. Left out when `sizes.picture` is 0.
 //!
 //! The fingerprint is a resumable [`Job`], so the golden test also shows
 //! that a job's result doesn't depend on its step sizes. `golden.json`, next
 //! to this crate's `Cargo.toml`, holds the expected fingerprint and the
 //! engine version it belongs to.
 
+use alloc::boxed::Box;
 use alloc::string::String;
 use alloc::vec::Vec;
 use core::f64::consts::{FRAC_PI_2, PI};
@@ -30,8 +35,9 @@ use crate::hash::Fnv1a32;
 use crate::job::{Job, Progress};
 use crate::rand::Mulberry32;
 
-/// The test picture, which the golden test will take up.
 pub mod picture;
+
+use picture::{PictureJob, PicturePrint};
 
 /// The expected fingerprint, with the engine version it belongs to.
 pub const GOLDEN_JSON: &str = include_str!("../golden.json");
@@ -46,21 +52,29 @@ pub struct Sizes {
     pub mulberry32: u32,
     /// Inputs per maths function.
     pub samples: u32,
+    /// Walks in the test picture; 0 leaves the picture out.
+    pub picture: u32,
 }
 
 impl Sizes {
     /// The sizes `golden.json` was made with.
-    pub const GOLDEN: Sizes = Sizes { mulberry32: 100_000, samples: 100_000 };
-    /// The most a fingerprint takes of either, so its units fit in a `u32`.
+    pub const GOLDEN: Sizes = Sizes { mulberry32: 100_000, samples: 100_000, picture: 1_200 };
+    /// The most a fingerprint takes of mulberry32 or samples, so its units
+    /// fit in a `u32`.
     pub const MAX: u32 = 50_000_000;
+    /// The most walks the test picture takes: about 1.85 million points,
+    /// near the browser's limit for a picture (`engine-wasm`). At 100,000
+    /// walks the job took 223 MB of WebAssembly memory.
+    pub const MAX_WALKS: u32 = 20_000;
 
-    /// Units of work in all: one per mulberry32 output and one per sample.
+    /// Units of work of mulberry32 and the maths probe: one per output and
+    /// one per sample. The picture's units are known only as it goes.
     pub const fn total(self) -> u32 {
         MULBERRY32_SEEDS.len() as u32 * self.mulberry32 + Function::ALL.len() as u32 * self.samples
     }
 
     pub const fn is_valid(self) -> bool {
-        self.mulberry32 <= Self::MAX && self.samples <= Self::MAX
+        self.mulberry32 <= Self::MAX && self.samples <= Self::MAX && self.picture <= Self::MAX_WALKS
     }
 }
 
@@ -347,13 +361,15 @@ pub fn probe(function: Function, samples: u32) -> FunctionPrint {
 }
 
 /// The whole fingerprint.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Fingerprint {
     pub sizes: Sizes,
     /// FNV-1a over mulberry32's outputs.
     pub mulberry32: u32,
     /// In the order of [`Function::ALL`].
     pub maths: Vec<FunctionPrint>,
+    /// When `sizes.picture` isn't 0.
+    pub picture: Option<PicturePrint>,
 }
 
 impl Fingerprint {
@@ -380,7 +396,12 @@ impl Fingerprint {
                 p.outputs
             );
         }
-        s.push_str("}}}");
+        s.push_str("}}");
+        if let Some(p) = &self.picture {
+            s.push_str(",\"picture\":");
+            p.json(&mut s);
+        }
+        s.push('}');
         s
     }
 }
@@ -389,6 +410,7 @@ impl Fingerprint {
 enum Stage {
     Mulberry32 { seed: usize, rng: Mulberry32, left: u32 },
     Maths { index: usize, probe: FunctionProbe, left: u32 },
+    Picture(Box<PictureJob>),
     Done,
 }
 
@@ -401,18 +423,23 @@ pub struct GoldenJob {
     stage: Stage,
     mulberry32: Fnv1a32,
     maths: Vec<FunctionPrint>,
+    picture: Option<PicturePrint>,
+    /// The picture's units, once it is done.
+    picture_done: u32,
 }
 
 impl GoldenJob {
-    /// Panics if a size is over [`Sizes::MAX`].
+    /// Panics if a size is over [`Sizes::MAX`] or [`Sizes::MAX_WALKS`].
     pub fn new(sizes: Sizes) -> Self {
-        assert!(sizes.is_valid(), "fingerprint sizes over {}: {sizes:?}", Sizes::MAX);
+        assert!(sizes.is_valid(), "fingerprint sizes over {} or {}: {sizes:?}", Sizes::MAX, Sizes::MAX_WALKS);
         let mut job = Self {
             sizes,
             done: 0,
             stage: Stage::Mulberry32 { seed: 0, rng: Mulberry32::new(MULBERRY32_SEEDS[0]), left: sizes.mulberry32 },
             mulberry32: Fnv1a32::new(),
             maths: Vec::with_capacity(Function::ALL.len()),
+            picture: None,
+            picture_done: 0,
         };
         job.settle();
         job
@@ -436,8 +463,14 @@ impl GoldenJob {
                         Some(&f) => {
                             Stage::Maths { index: index + 1, probe: FunctionProbe::new(f), left: self.sizes.samples }
                         }
+                        None if self.sizes.picture > 0 => Stage::Picture(Box::new(PictureJob::new(self.sizes.picture))),
                         None => Stage::Done,
                     }
+                }
+                Stage::Picture(job) if job.progress().finished => {
+                    self.picture_done = job.progress().done;
+                    self.picture = Some((*job).finish());
+                    Stage::Done
                 }
                 busy => {
                     self.stage = busy;
@@ -447,31 +480,56 @@ impl GoldenJob {
         }
     }
 
+    /// The picture's units are an estimate until it is done, so `total`
+    /// can move while the picture is made, composed and ordered.
     pub fn progress(&self) -> Progress {
+        let picture = match &self.stage {
+            Stage::Picture(job) => job.progress(),
+            Stage::Done => Progress { done: self.picture_done, total: self.picture_done, finished: true, part: 0 },
+            _ if self.sizes.picture == 0 => Progress { done: 0, total: 0, finished: true, part: 0 },
+            _ => Progress { done: 0, total: picture::estimate(self.sizes.picture), finished: false, part: 0 },
+        };
         Progress {
-            done: self.done,
-            total: self.sizes.total(),
+            done: self.done.saturating_add(picture.done),
+            total: self.sizes.total().saturating_add(picture.total),
             finished: matches!(self.stage, Stage::Done),
             part: self.part(),
         }
     }
 
-    /// Which part the job is in: mulberry32 is 0, the functions 1 to 7, and
-    /// done 8. Within a part, a unit costs about the same.
-    fn part(&self) -> u32 {
-        match self.stage {
+    /// Which part the job is in: mulberry32 is 0, the functions 1 to 7, the
+    /// picture's parts from 8 ([`picture::part_name`]), and done
+    /// [`PART_DONE`]. Within a part, a unit costs about the same.
+    pub fn part(&self) -> u32 {
+        match &self.stage {
             Stage::Mulberry32 { .. } => 0,
-            Stage::Maths { index, .. } => 1 + index as u32,
-            Stage::Done => 1 + Function::ALL.len() as u32,
+            Stage::Maths { index, .. } => 1 + *index as u32,
+            Stage::Picture(job) => PART_PICTURE + job.part(),
+            Stage::Done => PART_DONE,
         }
+    }
+}
+
+/// The first of the picture's parts.
+pub const PART_PICTURE: u32 = 1 + Function::ALL.len() as u32;
+/// The finished job's part.
+pub const PART_DONE: u32 = PART_PICTURE + picture::PART_DONE;
+
+/// A part's name: "mulberry32", a function's name, a picture stage's, or
+/// "done".
+pub fn part_name(part: u32) -> &'static str {
+    match part {
+        0 => "mulberry32",
+        p if p < PART_PICTURE => Function::ALL[p as usize - 1].name(),
+        p => picture::part_name(p - PART_PICTURE),
     }
 }
 
 impl Job for GoldenJob {
     type Output = Fingerprint;
 
-    /// Ends early where a new part begins (the maths, and each function),
-    /// since a unit's cost changes there.
+    /// Ends early where a new part begins (the maths, each function, and
+    /// each of the picture's stages), since a unit's cost changes there.
     fn step(&mut self, n: u32) -> Progress {
         let mut budget = n;
         let part = self.part();
@@ -483,18 +541,26 @@ impl Job for GoldenJob {
                         self.mulberry32.write_u32(rng.next_u32());
                     }
                     *left -= k;
+                    self.done += k;
                     k
                 }
                 Stage::Maths { probe, left, .. } => {
                     let k = budget.min(*left);
                     probe.run(k);
                     *left -= k;
+                    self.done += k;
                     k
+                }
+                Stage::Picture(job) => {
+                    // One call: its step ends where its part does. (A path
+                    // is never split, so the compose job may do more than
+                    // it was asked; asked again, it could again.)
+                    job.step(budget);
+                    budget
                 }
                 Stage::Done => break,
             };
-            budget -= k;
-            self.done += k;
+            budget = budget.saturating_sub(k);
             self.settle();
         }
         self.progress()
@@ -504,7 +570,12 @@ impl Job for GoldenJob {
         while !self.progress().finished {
             self.step(u32::MAX);
         }
-        Fingerprint { sizes: self.sizes, mulberry32: self.mulberry32.finish(), maths: self.maths }
+        Fingerprint {
+            sizes: self.sizes,
+            mulberry32: self.mulberry32.finish(),
+            maths: self.maths,
+            picture: self.picture,
+        }
     }
 }
 
@@ -537,7 +608,7 @@ mod tests {
 
     #[test]
     fn to_json_is_valid_json() {
-        let small = fingerprint(Sizes { mulberry32: 3, samples: 30 });
+        let small = fingerprint(Sizes { mulberry32: 3, samples: 30, picture: 0 });
         let v: serde_json::Value = serde_json::from_str(&small.to_json()).unwrap();
         assert_eq!(v["mulberry32"]["count"], 3);
         assert_eq!(v["maths"]["samples"], 30);
@@ -548,17 +619,24 @@ mod tests {
     #[test]
     fn the_result_does_not_depend_on_the_step_size() {
         // Sizes that put stage boundaries off any step's grid, past the
-        // two-argument functions' 256 specials.
-        let sizes = Sizes { mulberry32: 1_001, samples: 1_237 };
+        // two-argument functions' 256 specials, and a small picture.
+        let sizes = Sizes { mulberry32: 1_001, samples: 1_237, picture: 60 };
         let once = fingerprint(sizes);
+        assert!(once.picture.is_some());
+        // The test picture's longest path: a step can run one whole.
+        let longest = picture::test_picture(60).iter().map(|p| p.points.len() as u32).max().unwrap();
         for n in [1, 2, 7, 255, 256, 1_000, 1_001, 4_096, 1_000_000] {
             let mut job = GoldenJob::new(sizes);
             let mut last = job.progress();
-            assert_eq!(last, Progress { done: 0, total: sizes.total(), finished: false, part: 0 });
+            assert_eq!((last.done, last.finished, last.part), (0, false, 0));
             while !last.finished {
                 let p = job.step(n);
-                assert_eq!(p.total, last.total);
-                assert!(p.done > last.done && p.done - last.done <= n, "step {n}: {last:?} → {p:?}");
+                // The picture's total is an estimate until it is done.
+                if p.part < PART_PICTURE {
+                    assert_eq!(p.total, last.total);
+                }
+                assert!(p.done > last.done || p.part > last.part, "step {n}: {last:?} → {p:?}");
+                assert!(p.done - last.done <= n.max(longest), "step {n}: {last:?} → {p:?}");
                 last = p;
             }
             assert_eq!(last.done, last.total);
@@ -567,8 +645,90 @@ mod tests {
     }
 
     #[test]
+    fn the_picture_part_has_every_stage_and_no_cell_over_the_cap() {
+        let f = fingerprint(Sizes { mulberry32: 0, samples: 0, picture: 120 });
+        let p = f.picture.as_ref().unwrap();
+        assert_eq!(*p, picture::PictureJob::new(120).finish());
+        assert_eq!(p.ledger.cells_over, 0);
+        assert!(p.ledger.max_fill > crate::ledger::FULL / 2, "the centre's cells fill: {}", p.ledger.max_fill);
+        assert!(p.composed.paths > 0 && p.composed.paths < p.input.paths + p.caption.paths);
+        assert_eq!(p.plan.lifts, p.composed.paths);
+        assert!(p.plan.seconds > 0.0 && p.plan.draw_mm > 0.0);
+        assert_eq!((p.ink.width, p.ink.height), (840, 594));
+        let v: serde_json::Value = serde_json::from_str(&f.to_json()).unwrap();
+        assert_eq!(v["picture"]["walks"], 120);
+        assert_eq!(v["picture"]["plan"]["seconds"].as_str().unwrap().parse::<f64>().unwrap(), p.plan.seconds);
+        assert_eq!(v["picture"]["caption"]["text"], picture::CAPTION);
+        // Without a picture, no picture part.
+        let v: serde_json::Value =
+            serde_json::from_str(&fingerprint(Sizes { mulberry32: 1, samples: 1, picture: 0 }).to_json()).unwrap();
+        assert!(v.get("picture").is_none());
+    }
+
+    #[test]
+    fn the_picture_steps_through_its_parts_in_order() {
+        let mut job = GoldenJob::new(Sizes { mulberry32: 0, samples: 0, picture: 40 });
+        let mut parts = vec![job.progress().part];
+        while !job.progress().finished {
+            let p = job.step(50).part;
+            if parts.last() != Some(&p) {
+                parts.push(p);
+            }
+        }
+        assert_eq!(parts.first(), Some(&PART_PICTURE));
+        assert_eq!(parts.last(), Some(&PART_DONE));
+        assert!(parts.windows(2).all(|w| w[0] < w[1] || (w[0] >= PART_PICTURE + 3 && w[1] >= PART_PICTURE + 3)));
+        // Every part from the picture's first to done, with no gap: the
+        // app names parts by number (`GOLDEN_PARTS` in app/src/golden).
+        let mut seen = parts.clone();
+        seen.sort();
+        seen.dedup();
+        assert_eq!(seen, (PART_PICTURE..=PART_DONE).collect::<Vec<_>>());
+        assert_eq!(part_name(PART_PICTURE + picture::PART_PLAN), "picture: plan");
+        assert_eq!(part_name(PART_DONE - 1), "picture: ink");
+        assert!((0..PART_DONE).all(|p| part_name(p) != "done"));
+        // Every name, in order: the app asks the engine for them
+        // (`lp_job_part_name`), so this pins what its report books times to.
+        let names: Vec<&str> = (0..=PART_DONE).map(part_name).collect();
+        assert_eq!(
+            names,
+            [
+                "mulberry32",
+                "sin",
+                "cos",
+                "exp",
+                "ln",
+                "atan2",
+                "pow",
+                "hypot",
+                "picture: make",
+                "picture: clip, simplify, cap",
+                "picture: merge",
+                "picture: greedy order",
+                "picture: 2-opt lists",
+                "picture: 2-opt",
+                "picture: join",
+                "picture: plan",
+                "picture: ink",
+                "done"
+            ]
+        );
+        // The compose job's parts are the picture's, shifted by one.
+        for p in 0..6 {
+            let name = part_name(PART_PICTURE + picture::PART_COMPOSE + p);
+            assert_eq!(name, std::format!("picture: {}", crate::picture::ComposeJob::part_name(p)));
+        }
+        for p in 0..=PART_DONE {
+            assert!(!part_name(p).is_empty());
+        }
+        assert_eq!(part_name(0), "mulberry32");
+        assert_eq!(part_name(7), "hypot");
+        assert_eq!(part_name(PART_DONE), "done");
+    }
+
+    #[test]
     fn a_step_ends_where_a_part_begins() {
-        let sizes = Sizes { mulberry32: 10, samples: 10 };
+        let sizes = Sizes { mulberry32: 10, samples: 10, picture: 0 };
         let mut job = GoldenJob::new(sizes);
         let mut ends = vec::Vec::new();
         while !job.progress().finished {
@@ -581,7 +741,7 @@ mod tests {
     #[test]
     fn a_step_that_ends_exactly_at_a_part_reports_the_new_part() {
         // 125 × 8 = 1,000 units of mulberry32: a step of 1,000 isn't short.
-        let mut job = GoldenJob::new(Sizes { mulberry32: 125, samples: 100_000 });
+        let mut job = GoldenJob::new(Sizes { mulberry32: 125, samples: 100_000, picture: 0 });
         assert_eq!(job.step(0).part, 0);
         let p = job.step(1_000);
         assert_eq!((p.done, p.part, p.finished), (1_000, 1, false));
@@ -590,7 +750,7 @@ mod tests {
 
     #[test]
     fn stepping_zero_only_reports() {
-        let mut job = GoldenJob::new(Sizes { mulberry32: 10, samples: 10 });
+        let mut job = GoldenJob::new(Sizes { mulberry32: 10, samples: 10, picture: 0 });
         job.step(5);
         let p = job.progress();
         assert_eq!(job.step(0), p);
@@ -599,7 +759,7 @@ mod tests {
 
     #[test]
     fn finish_runs_what_is_left() {
-        let sizes = Sizes { mulberry32: 50, samples: 200 };
+        let sizes = Sizes { mulberry32: 50, samples: 200, picture: 0 };
         let mut job = GoldenJob::new(sizes);
         job.step(333);
         assert_eq!(job.finish(), fingerprint(sizes));
@@ -607,31 +767,34 @@ mod tests {
 
     #[test]
     fn empty_sizes_finish_at_once() {
-        let job = GoldenJob::new(Sizes { mulberry32: 0, samples: 0 });
-        assert_eq!(job.progress(), Progress { done: 0, total: 0, finished: true, part: 8 });
+        let job = GoldenJob::new(Sizes { mulberry32: 0, samples: 0, picture: 0 });
+        assert_eq!(job.progress(), Progress { done: 0, total: 0, finished: true, part: PART_DONE });
         let f = job.finish();
         assert_eq!(f.mulberry32, Fnv1a32::new().finish());
         assert_eq!(f.maths.len(), 7);
         // Only mulberry32, or only maths.
         assert!(
-            GoldenJob::new(Sizes { mulberry32: 0, samples: 3 })
+            GoldenJob::new(Sizes { mulberry32: 0, samples: 3, picture: 0 })
                 .finish()
                 .maths
                 .iter()
                 .all(|p| p.outputs != Fnv1a32::new().finish())
         );
-        assert_eq!(fingerprint(Sizes { mulberry32: 3, samples: 0 }).maths[0].outputs, Fnv1a32::new().finish());
+        assert_eq!(
+            fingerprint(Sizes { mulberry32: 3, samples: 0, picture: 0 }).maths[0].outputs,
+            Fnv1a32::new().finish()
+        );
     }
 
     #[test]
     #[should_panic(expected = "fingerprint sizes over")]
     fn oversized_jobs_are_refused() {
-        GoldenJob::new(Sizes { mulberry32: Sizes::MAX + 1, samples: 0 });
+        GoldenJob::new(Sizes { mulberry32: Sizes::MAX + 1, samples: 0, picture: 0 });
     }
 
     #[test]
     fn probe_matches_the_job() {
-        let sizes = Sizes { mulberry32: 1, samples: 500 };
+        let sizes = Sizes { mulberry32: 1, samples: 500, picture: 0 };
         let f = fingerprint(sizes);
         for (p, &function) in f.maths.iter().zip(Function::ALL.iter()) {
             assert_eq!(*p, probe(function, 500));
@@ -648,7 +811,7 @@ mod tests {
                 h.write_u32(r.next_u32());
             }
         }
-        assert_eq!(fingerprint(Sizes { mulberry32: count, samples: 0 }).mulberry32, h.finish());
+        assert_eq!(fingerprint(Sizes { mulberry32: count, samples: 0, picture: 0 }).mulberry32, h.finish());
     }
 
     #[test]

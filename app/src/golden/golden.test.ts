@@ -3,8 +3,9 @@
 
 import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
-import { EngineHost } from "../engine/engine.ts";
-import { diff, runGolden } from "./golden.ts";
+import { EngineHost, JOB_COMPOSE, JOB_GOLDEN } from "../engine/engine.ts";
+import { runJob } from "../engine/jobs.ts";
+import { diff, goldenSizes, runGolden } from "./golden.ts";
 
 it("passes the golden test in V8", async () => {
   const host = await EngineHost.fromBytes(readFileSync(new URL("../engine/engine.wasm", import.meta.url)));
@@ -24,6 +25,26 @@ it("passes the golden test in V8", async () => {
     "a trap, and a new instance",
   ]);
   expect(report.ok).toBe(true);
+}, 60_000);
+
+it("books each part's time under the engine's name for it", async () => {
+  // A small job with a picture reports each part in turn, every one with a
+  // name of its own, the last "done"; the report's times are those names.
+  const host = await EngineHost.fromBytes(readFileSync(new URL("../engine/engine.wasm", import.meta.url)));
+  const engine = await host.engine();
+  const parts = new Set<number>([0]);
+  await runJob(engine, JOB_GOLDEN, goldenSizes(10, 10, 40), { step: 50, onStep: (s) => parts.add(s.part) });
+  const sorted = [...parts].sort((a, b) => a - b);
+  expect(sorted).toEqual(sorted.map((_, i) => i));
+  const names = sorted.map((p) => engine.jobPartName(JOB_GOLDEN, p));
+  expect(new Set(names).size).toBe(names.length);
+  expect(names.slice(0, 2)).toEqual(["mulberry32", "sin"]);
+  expect(names.at(-1)).toBe("done");
+  expect(engine.jobPartName(JOB_COMPOSE, 0)).toBe("clip, simplify, cap");
+  expect(() => engine.jobPartName(99, 0)).toThrow(/no job kind 99/);
+  const report = await runGolden(host);
+  const timed = Object.keys(report.ms).filter((k) => names.includes(k));
+  expect(timed.sort()).toEqual(names.filter((n) => n !== "done").sort());
 }, 60_000);
 
 it("diff names what differs", () => {

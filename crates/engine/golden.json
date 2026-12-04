@@ -1,5 +1,5 @@
 {
-  "engine": "0.1.0",
+  "engine": "0.2.0",
   "fingerprint": {
     "maths": {
       "functions": {
@@ -47,6 +47,59 @@
         2147483648,
         4294967295
       ]
+    },
+    "picture": {
+      "caption": {
+        "fnv": "0d1b1fd0",
+        "paths": 62,
+        "points": 481,
+        "text": "Living Picture, golden test picture, seed 2026"
+      },
+      "composed": {
+        "fnv": "bc451d7f",
+        "paths": 1058,
+        "points": 54822
+      },
+      "dropped": {
+        "fnv": "fd19f8a1",
+        "paths": 890,
+        "points": 54576,
+        "under_um": 500
+      },
+      "ink": {
+        "density": "19449149",
+        "height": 594,
+        "px_per_mm": 2,
+        "rgba": "ac727084",
+        "width": 840
+      },
+      "input": {
+        "fnv": "2696820b",
+        "paths": 1488,
+        "points": 113093
+      },
+      "ledger": {
+        "agrees": true,
+        "cells_over": 0,
+        "fnv": "5b48dc15",
+        "full": 1048576,
+        "max_fill": 1048485
+      },
+      "plan": {
+        "budget_agrees": true,
+        "draw_mm": "68715.65235487423",
+        "draw_s": "2553.764032214911",
+        "fnv": "23eaefdc",
+        "lifts": 1058,
+        "pen_events": 2116,
+        "pen_s": "253.92000000000658",
+        "seconds": "3076.120066881441",
+        "segments": 54823,
+        "travel_mm": "7849.354789961949",
+        "travel_s": "268.43603466667514"
+      },
+      "seed": 2026,
+      "walks": 1200
     }
   }
 }

@@ -68,7 +68,7 @@ describe("the WebAssembly engine", () => {
     expect(() => engine.jobStep(123456789, 1)).toThrow(/no job 123456789/);
     expect(() => engine.jobFinish(123456789)).toThrow(EngineError);
     expect(() => engine.jobStart(42)).toThrow(/no job kind 42/);
-    expect(() => engine.jobStart(JOB_GOLDEN, new Uint8Array(3))).toThrow(/0 or 8 bytes/);
+    expect(() => engine.jobStart(JOB_GOLDEN, new Uint8Array(3))).toThrow(/0, 8 or 12 bytes/);
     expect(engine.dead).toBe(false);
     expect(engine.version().abi).toBe(ABI);
   });

@@ -3,7 +3,7 @@
 // Their native twins are the engine's own tests and `lp golden`.
 
 import golden from "../../../crates/engine/golden.json";
-import { ABI, EngineError, EngineTrap, JOB_GOLDEN, MATHS_FUNCTIONS, type Engine, type EngineHost } from "../engine/engine.ts";
+import { ABI, EngineError, EngineTrap, JOB_GOLDEN, type Engine, type EngineHost } from "../engine/engine.ts";
 import { runJob, type StepReport } from "../engine/jobs.ts";
 import { rng } from "./mulberry32.ts";
 
@@ -39,9 +39,10 @@ const STEP = 1_000;
 const decoder = new TextDecoder();
 const now = () => performance.now();
 
-/** A golden job's parameters: `[mulberry32 count][samples]`. */
-export function goldenSizes(mulberry32: number, samples: number): Uint8Array {
-  return new Uint8Array(new Uint32Array([mulberry32, samples]).buffer);
+/** A golden job's parameters: `[mulberry32 count][samples]`, and `[walks]` for a test picture. */
+export function goldenSizes(mulberry32: number, samples: number, walks?: number): Uint8Array {
+  const sizes = walks === undefined ? [mulberry32, samples] : [mulberry32, samples, walks];
+  return new Uint8Array(new Uint32Array(sizes).buffer);
 }
 
 /** Where two JSON values differ, as "path: expected …, got …" lines. */
@@ -108,11 +109,9 @@ export async function runGolden(host: EngineHost, options: GoldenOptions = {}): 
     const ok = differences.length === 0;
     return { name: "fingerprint in one go", ok, ms: ms.once, detail: ok ? "matches golden.json" : differences.join("; ") };
   });
-  const parts = ["mulberry32", ...MATHS_FUNCTIONS];
-  const partOf = (done: number) => {
-    const m = golden.fingerprint.mulberry32.seeds.length * golden.fingerprint.mulberry32.count;
-    return done < m ? "mulberry32" : MATHS_FUNCTIONS[Math.floor((done - m) / golden.fingerprint.maths.samples)];
-  };
+  // The engine names the parts (mulberry32, the maths functions, then the
+  // test picture's stages; order's come round once per pen).
+  const partName = (part: number) => engine.jobPartName(JOB_GOLDEN, part);
   for (const sized of [false, true]) {
     const name = sized ? "fingerprint in steps of about 40 ms" : `fingerprint in steps of ${STEP}`;
     await attempt(name, async () => {
@@ -132,12 +131,12 @@ export async function runGolden(host: EngineHost, options: GoldenOptions = {}): 
         const ns = steps.map((s) => s.n);
         detail += `; ${steps.length} steps of ${Math.min(...ns)}–${Math.max(...ns)} units`;
       } else {
-        // Each step lies within one part: time the parts.
-        let done = 0;
-        for (const part of parts) ms[part] = 0;
+        // Each step lies within one part, the one the step before reported.
+        let part = 0;
         for (const s of steps) {
-          ms[partOf(done)] += s.ms;
-          done = s.done;
+          const name = partName(part);
+          ms[name] = (ms[name] ?? 0) + s.ms;
+          part = s.part;
         }
       }
       return { name, ok: d.length === 0, ms: total, detail };
@@ -198,12 +197,13 @@ function refusalCheck(engine: Engine): Check {
     refused(() => engine.jobStep(0xfffffff0, 1), /no job/),
     refused(() => engine.jobStart(99), /no job kind 99/),
     refused(() => engine.jobStart(JOB_GOLDEN, goldenSizes(50_000_001, 0)), /sizes up to/),
+    refused(() => engine.jobStart(JOB_GOLDEN, goldenSizes(1, 1, 20_001)), /walks/),
   ].filter(Boolean);
   const alive = !engine.dead && engine.version().abi === ABI;
   return {
     name: "refusals",
     ok: problems.length === 0 && alive,
-    detail: problems.length ? problems.join("; ") : "five bad calls refused; the instance still answers",
+    detail: problems.length ? problems.join("; ") : "six bad calls refused; the instance still answers",
   };
 }
 
