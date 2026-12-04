@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Living Picture: browser probe</title>
+<style>
+  :root { color-scheme: light dark; --ok: #1a7f37; --no: #b42318; --muted: #6b7280; }
+  body { font: 16px/1.45 -apple-system, system-ui, sans-serif; margin: 0 auto; padding: 16px; max-width: 640px; }
+  h1 { font-size: 1.3rem; margin: 0 0 4px; }
+  p.sub { color: var(--muted); margin: 0 0 16px; font-size: .9rem; word-break: break-all; }
+  table { width: 100%; border-collapse: collapse; }
+  td { padding: 7px 4px; border-bottom: 1px solid rgba(127,127,127,.25); vertical-align: top; }
+  td.r { text-align: right; white-space: nowrap; font-weight: 600; }
+  .ok { color: var(--ok); } .no { color: var(--no); }
+  .detail { color: var(--muted); font-size: .82rem; display: block; word-break: break-word; }
+  #sent { margin-top: 16px; color: var(--muted); font-size: .9rem; }
+</style>
+</head>
+<body>
+<h1>Browser probe</h1>
+<p class="sub" id="where"></p>
+<table id="t"></table>
+<p id="sent">Running…</p>
+<script>
+// Each check answers what the Living Picture app could use in this browser over this connection.
+// The results are posted back to the server that served the page (/report).
+const ADD = new Uint8Array([0,97,115,109,1,0,0,0,1,7,1,96,2,127,127,1,127,3,2,1,0,7,7,1,3,97,100,100,0,0,10,9,1,7,0,32,0,32,1,106,11]);
+const SIMD = new Uint8Array([0,97,115,109,1,0,0,0,1,5,1,96,0,1,123,3,2,1,0,10,10,1,8,0,65,0,253,15,253,98,11]);
+const withTimeout = (p, ms) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error('timeout')), ms))]);
+
+const checks = [
+  ['Secure context (https)', async () => [window.isSecureContext, location.protocol]],
+  ['Cross-origin isolated (needed for threads)', async () => [window.crossOriginIsolated === true, '']],
+  ['WebAssembly runs (Lockdown Mode blocks it)', async () => {
+    if (typeof WebAssembly !== 'object') return [false, 'no WebAssembly object'];
+    const r = await WebAssembly.instantiate(ADD);
+    return [r.instance.exports.add(2, 3) === 5, 'add(2,3) = ' + r.instance.exports.add(2, 3)];
+  }],
+  ['WebAssembly SIMD', async () => [WebAssembly.validate(SIMD), '']],
+  ['Threads: SharedArrayBuffer + shared memory', async () => {
+    if (typeof SharedArrayBuffer !== 'function') return [false, 'SharedArrayBuffer missing'];
+    const m = new WebAssembly.Memory({ initial: 1, maximum: 1, shared: true });
+    return [m.buffer instanceof SharedArrayBuffer, 'shared WebAssembly.Memory ok'];
+  }],
+  ['Web Worker', async () => {
+    const url = URL.createObjectURL(new Blob(['onmessage = e => postMessage(e.data * 2)'], { type: 'text/javascript' }));
+    const w = new Worker(url);
+    const v = await withTimeout(new Promise(ok => { w.onmessage = e => ok(e.data); w.postMessage(21); }), 3000);
+    w.terminate();
+    return [v === 42, 'echo ' + v];
+  }],
+  ['Web Crypto (crypto.subtle)', async () => {
+    if (!crypto.subtle) return [false, 'crypto.subtle missing'];
+    const d = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode('lp')));
+    return [d.length === 32, 'SHA-256 ok'];
+  }],
+  ['crypto.randomUUID', async () => [typeof crypto.randomUUID === 'function', typeof crypto.randomUUID === 'function' ? crypto.randomUUID() : '']],
+  ['WebGPU adapter', async () => {
+    if (!('gpu' in navigator)) return [false, 'navigator.gpu missing'];
+    const a = await withTimeout(navigator.gpu.requestAdapter(), 5000);
+    if (!a) return [false, 'requestAdapter() returned null'];
+    const info = a.info || {};
+    return [true, [info.vendor, info.architecture, info.description].filter(Boolean).join(' · ') || 'adapter ok'];
+  }],
+  ['Service worker (offline app)', async () => {
+    if (!('serviceWorker' in navigator)) return [false, 'navigator.serviceWorker missing'];
+    const reg = await withTimeout(navigator.serviceWorker.register('sw.js'), 5000);
+    return [!!reg, 'scope ' + reg.scope];
+  }],
+  ['Private file system (OPFS)', async () => {
+    if (!navigator.storage || !navigator.storage.getDirectory) return [false, 'missing'];
+    const dir = await navigator.storage.getDirectory();
+    const fh = await dir.getFileHandle('probe.txt', { create: true });
+    return [!!fh, 'file handle ok'];
+  }],
+  ['Persistent storage', async () => {
+    if (!navigator.storage || !navigator.storage.persist) return [false, 'missing'];
+    const granted = await navigator.storage.persist();
+    const est = navigator.storage.estimate ? await navigator.storage.estimate() : {};
+    return [granted, 'persist=' + granted + (est.quota ? ', quota ' + Math.round(est.quota / 1048576) + ' MB' : '')];
+  }],
+  ['IndexedDB', async () => [typeof indexedDB === 'object', '']],
+  ['Clipboard API', async () => [!!(navigator.clipboard && navigator.clipboard.writeText), '']],
+  ['Share sheet (navigator.share)', async () => [typeof navigator.share === 'function', '']],
+  ['Screen wake lock', async () => [!!navigator.wakeLock, '']],
+];
+
+const t = document.getElementById('t');
+document.getElementById('where').textContent = location.href;
+(async () => {
+  const results = [];
+  for (const [name, fn] of checks) {
+    let ok = false, detail = '';
+    try { [ok, detail] = await fn(); } catch (e) { ok = false; detail = (e && (e.name + ': ' + e.message)) || String(e); }
+    results.push({ name, ok: !!ok, detail: String(detail ?? '') });
+    const tr = t.insertRow();
+    const a = tr.insertCell(); a.textContent = name;
+    if (detail) { const s = document.createElement('span'); s.className = 'detail'; s.textContent = detail; a.appendChild(s); }
+    const b = tr.insertCell(); b.className = 'r ' + (ok ? 'ok' : 'no'); b.textContent = ok ? 'yes' : 'no';
+  }
+  const report = { url: location.href, ua: navigator.userAgent, at: new Date().toISOString(),
+                   screen: [screen.width, screen.height, devicePixelRatio], results };
+  try {
+    const r = await fetch('report', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(report) });
+    document.getElementById('sent').textContent = r.ok ? 'Results sent to the Mac.' : 'Could not send results (' + r.status + ').';
+  } catch (e) {
+    document.getElementById('sent').textContent = 'Could not send results: ' + e;
+  }
+})();
+</script>
+</body>
+</html>
