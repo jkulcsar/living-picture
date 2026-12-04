@@ -17,5 +17,5 @@ other. A change made here is not made there.
 | `bench/runtime/protocol.py` | `pi/bridge/protocol.py` | — |
 
 Not copied yet: the picture-generator prototype
-(`prototypes/generators/` in retraject). It is ported to TypeScript in S1
-rather than copied.
+(`prototypes/generators/` in retraject). It is ported to Rust in S1
+rather than copied (see `PLAN.md` §4.1).
