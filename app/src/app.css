@@ -1,0 +1,105 @@
+:root {
+  color-scheme: light dark;
+  font-family: system-ui, -apple-system, sans-serif;
+  line-height: 1.45;
+  --ok: #1a7f37;
+  --bad: #cf222e;
+  --muted: #6e7781;
+}
+
+body {
+  margin: 0;
+}
+
+main {
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: 1rem 1rem 3rem;
+}
+
+header h1 {
+  margin: 0.5rem 0 0;
+  font-size: 1.5rem;
+}
+
+header p,
+.env,
+.sent {
+  margin: 0.25rem 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+button {
+  font: inherit;
+  padding: 0.6rem 1.2rem;
+  border-radius: 0.5rem;
+  border: 1px solid var(--muted);
+  background: canvas;
+  color: canvastext;
+}
+
+.verdict {
+  font-weight: 600;
+}
+
+.ok .mark,
+.verdict.ok {
+  color: var(--ok);
+}
+
+.bad .mark,
+.verdict.bad {
+  color: var(--bad);
+}
+
+.checks {
+  list-style: none;
+  padding: 0;
+}
+
+.checks li {
+  padding: 0.5rem 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--muted) 30%, transparent);
+}
+
+.mark {
+  display: inline-block;
+  width: 1.4rem;
+  font-weight: 700;
+}
+
+.ms {
+  float: right;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.detail {
+  margin-left: 1.4rem;
+  font-size: 0.85rem;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.timings {
+  border-collapse: collapse;
+  font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.timings caption {
+  text-align: left;
+  font-weight: 600;
+  padding: 0.5rem 0;
+}
+
+.timings th {
+  text-align: left;
+  font-weight: normal;
+  padding-right: 2rem;
+}
+
+.timings td {
+  text-align: right;
+}

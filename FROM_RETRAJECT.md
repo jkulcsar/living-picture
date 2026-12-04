@@ -15,7 +15,8 @@ other. A change made here is not made there.
 | `pi/bridge/` | `pi/bridge/` | — |
 | `pi/wifi/` | `pi/wifi/` | — |
 | `bench/runtime/protocol.py` | `pi/bridge/protocol.py` | — |
+| `app/src/golden/mulberry32.ts` | `rng` in `prototypes/generators/gen.js` | types added; the reference the engine's mulberry32 is tested against |
 
-Not copied yet: the picture-generator prototype
+Not copied: the rest of the picture-generator prototype
 (`prototypes/generators/` in retraject). It is ported to Rust in S1
 rather than copied (see `PLAN.md` §4.1).

@@ -36,3 +36,9 @@ bench/runtime/dist/
 bench/runtime/out/
 # The record-rate runs keep their bridge logs: they are the evidence.
 !bench/runtime/results-rate/*/bridge.log
+
+# Test reports: they name machines and addresses. Findings go into READMEs.
+test-results/
+
+# The engine for the browser, built by scripts/build-wasm.sh.
+app/src/engine/engine.wasm

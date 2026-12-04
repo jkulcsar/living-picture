@@ -4,14 +4,26 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "test": "vitest",
+    "test": "scripts/test.sh",
+    "vitest": "vitest",
     "typecheck": "tsc --noEmit -p .",
+    "build:wasm": "scripts/build-wasm.sh",
+    "dev": "scripts/build-wasm.sh && vite",
+    "build": "scripts/build-wasm.sh && vite build",
+    "serve": "npm run build && vite preview",
+    "golden:pi": "scripts/golden-pi.sh",
+    "golden:webkit": "scripts/build-wasm.sh && node scripts/golden-webkit.ts",
     "bench:build": "bench/runtime/build.sh"
   },
   "devDependencies": {
     "@types/node": "^22.20.7",
     "esbuild": "^0.28.2",
+    "playwright": "1.65.2",
     "typescript": "~6.0.2",
+    "vite": "^8.4.1",
     "vitest": "^4.1.12"
+  },
+  "dependencies": {
+    "preact": "^11.2.0"
   }
 }
