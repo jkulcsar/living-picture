@@ -1,7 +1,7 @@
 // The page's side of the engine worker (app/src/worker.ts).
 
 import type { Check, GoldenReport } from "../golden/golden.ts";
-import type { Versions } from "./engine.ts";
+import type { Budget, Family, GeneratorInfo, GeneratorSource, InkPreview, Versions } from "./engine.ts";
 import type { JobProgress, Reply, Request } from "./protocol.ts";
 
 type Body = Request extends infer R ? (R extends { type: "cancel" } ? never : Omit<R, "id">) : never;
@@ -53,6 +53,26 @@ export class EngineClient {
       result: result as Promise<Uint8Array>,
       cancel: () => this.#worker.postMessage({ id, type: "cancel" } satisfies Request),
     };
+  }
+
+  /** A family and one generator of it: its parameters and their ranges, the values, the label. */
+  generator(family: Family, source: GeneratorSource): Promise<GeneratorInfo> {
+    return this.#send({ type: "generator", family, source }).result as Promise<GeneratorInfo>;
+  }
+
+  /** A caption's strokes (paths.bin), set in the A3 profile's caption box. */
+  caption(text: string): Promise<Uint8Array> {
+    return this.#send({ type: "caption", text }).result as Promise<Uint8Array>;
+  }
+
+  /** A composed picture's budget and ledger, for the A3 profile. */
+  budget(paths: Uint8Array): Promise<Budget> {
+    return this.#send({ type: "budget", paths }).result as Promise<Budget>;
+  }
+
+  /** A picture's ink preview over the A3 sheet, at 1 to 4 pixels a millimetre. */
+  ink(paths: Uint8Array, pxPerMm: number): Promise<InkPreview> {
+    return this.#send({ type: "ink", paths, pxPerMm }).result as Promise<InkPreview>;
   }
 
   #send(body: Body, hooks: Pick<Pending, "onCheck" | "onProgress"> = {}): { id: number; result: Promise<unknown> } {

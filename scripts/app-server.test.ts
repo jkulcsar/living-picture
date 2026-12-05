@@ -7,7 +7,7 @@ import { createConnection, type AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { judge, REPORT_LIMIT, reportHandler, servedFile, type Golden } from "./app-server.ts";
+import { judge, REPORT_LIMIT, reportHandler, servedFile, timing, type Golden } from "./app-server.ts";
 
 const golden: Golden = { engine: "0.1.0", fingerprint: { a: "1", b: { c: "2" } } };
 
@@ -64,6 +64,52 @@ describe("judge", () => {
   });
 });
 
+function timingReport(over: Record<string, unknown> = {}) {
+  return {
+    kind: "timing",
+    family: "chladni",
+    ok: true,
+    engine: "0.3.0",
+    userAgent: "Safari",
+    firstPreviewMs: 84.6,
+    fullPictureMs: 412.2,
+    stages: { generate: 30.1, compose: 40.5 },
+    ...over,
+  };
+}
+
+describe("timing", () => {
+  it("reads a timing report, drawn or failed", () => {
+    expect(timing(timingReport())).toEqual({
+      family: "chladni",
+      ok: true,
+      firstPreviewMs: 84.6,
+      fullPictureMs: 412.2,
+      engine: "0.3.0",
+    });
+    const failed = timingReport({ ok: false, error: "EngineError: n = m = 2", fullPictureMs: null });
+    expect(timing(failed)).toMatchObject({ ok: false, firstPreviewMs: 84.6, fullPictureMs: null, error: "EngineError: n = m = 2" });
+  });
+
+  it("refuses what isn't one", () => {
+    expect(() => timing(report())).toThrow(/not a timing report/);
+    expect(() => timing({ ...timingReport(), kind: "golden" })).toThrow();
+    expect(() => timing(timingReport({ family: "" }))).toThrow();
+    expect(() => timing(timingReport({ family: 7 }))).toThrow();
+    expect(() => timing(timingReport({ ok: "yes" }))).toThrow();
+    // A picture that drew has both times, as numbers, and no error.
+    expect(() => timing(timingReport({ firstPreviewMs: "84" }))).toThrow();
+    expect(() => timing(timingReport({ fullPictureMs: null }))).toThrow();
+    expect(() => timing(timingReport({ fullPictureMs: -1 }))).toThrow();
+    expect(() => timing(timingReport({ error: "but it failed" }))).toThrow();
+    // One that failed says why.
+    expect(() => timing(timingReport({ ok: false }))).toThrow();
+    expect(() => timing(timingReport({ stages: { generate: "fast" } }))).toThrow();
+    expect(() => timing(timingReport({ stages: [1, 2] }))).toThrow();
+    expect(() => timing(timingReport({ engine: 3 }))).toThrow();
+  });
+});
+
 describe("servedFile", () => {
   it("finds files under the directory only", () => {
     const dir = mkdtempSync(join(tmpdir(), "lp-served-"));
@@ -112,6 +158,30 @@ describe("POST /__lp/report", () => {
     expect(lines.at(-1)).not.toContain("\n");
   });
 
+  it("keeps a timing report and prints its family, its two times and the user agent", async () => {
+    const before = stored();
+    const r = timingReport({ userAgent: "Mozilla/5.0 (iPhone)\n[timing] forged" });
+    expect((await post(JSON.stringify(r))).status).toBe(204);
+    expect(stored()).toBe(before + 1);
+    const kept = JSON.parse(readFileSync(file, "utf8").trim().split("\n").at(-1)!);
+    expect(kept).toMatchObject({ kind: "timing", family: "chladni", firstPreviewMs: 84.6, stages: { compose: 40.5 } });
+    expect(kept.received).toEqual(expect.any(String));
+    // No golden verdict: it isn't an engine check.
+    expect(kept.verdict).toBeUndefined();
+    expect(lines.at(-1)).toMatch(
+      /^\[timing\] chladni: first preview 85 ms, full picture 412 ms, engine 0\.3\.0 from .*, Mozilla\/5\.0 \(iPhone\)\?\[timing\] forged$/,
+    );
+    // One that failed is kept too, and says so.
+    const failed = timingReport({ ok: false, error: "EngineError: n = m = 2", firstPreviewMs: null, fullPictureMs: null });
+    expect((await post(JSON.stringify(failed))).status).toBe(204);
+    expect(lines.at(-1)).toMatch(/^\[timing\] chladni: FAILED \(EngineError: n = m = 2\); first preview none, full picture none, engine/);
+    expect(stored()).toBe(before + 2);
+    // Not one: refused, nothing kept.
+    expect((await post(JSON.stringify(timingReport({ fullPictureMs: "soon" })))).status).toBe(400);
+    expect((await post(JSON.stringify(timingReport({ kind: "timings" })))).status).toBe(400);
+    expect(stored()).toBe(before + 2);
+  });
+
   it("refuses other content types, other origins and bodies that aren't reports, keeping nothing", async () => {
     const before = stored();
     expect((await post(JSON.stringify(report()), { "content-type": "text/plain" })).status).toBe(415);
@@ -119,6 +189,8 @@ describe("POST /__lp/report", () => {
     expect((await post(JSON.stringify(report()), foreign)).status).toBe(403);
     const crossSite = { "content-type": "application/json", "sec-fetch-site": "cross-site" };
     expect((await post(JSON.stringify(report()), crossSite)).status).toBe(403);
+    expect((await post(JSON.stringify(timingReport()), foreign)).status).toBe(403);
+    expect((await post(JSON.stringify(timingReport()), { "content-type": "text/plain" })).status).toBe(415);
     expect((await post(JSON.stringify({ ok: true, userAgent: "x" }))).status).toBe(400);
     expect((await post("{not json")).status).toBe(400);
     expect(stored()).toBe(before);

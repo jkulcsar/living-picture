@@ -213,7 +213,7 @@ impl PathsPrint {
         Self { paths: paths.len() as u32, points: paths.point_count() as u32, fnv: fnv1a32(&paths.to_bin()) }
     }
 
-    fn json(&self, s: &mut String) {
+    pub(crate) fn json(&self, s: &mut String) {
         let _ = write!(s, "{{\"paths\":{},\"points\":{},\"fnv\":\"{:08x}\"}}", self.paths, self.points, self.fnv);
     }
 }
@@ -247,6 +247,20 @@ impl LedgerPrint {
             fnv: h.finish(),
             agrees: ledger == handed_back,
         }
+    }
+
+    /// The composed picture's ledger, measured, against the one the
+    /// compose job handed back.
+    pub fn of_composed(composed: &Paths, handed_back: &Ledger, profile: &Profile) -> Self {
+        Self::of(&Ledger::measure(profile.grid(), &profile.caps(), composed), handed_back)
+    }
+
+    pub(crate) fn json(&self, s: &mut String) {
+        let _ = write!(
+            s,
+            "{{\"max_fill\":{},\"full\":{FULL},\"cells_over\":{},\"fnv\":\"{:08x}\",\"agrees\":{}}}",
+            self.max_fill, self.cells_over, self.fnv, self.agrees
+        );
     }
 }
 
@@ -311,12 +325,8 @@ impl PicturePrint {
         let _ = write!(s, ",\"dropped\":{{\"under_um\":{DROP_UM},\"paths\":");
         let d = &self.dropped;
         let _ = write!(s, "{},\"points\":{},\"fnv\":\"{:08x}\"}}", d.paths, d.points, d.fnv);
-        let l = &self.ledger;
-        let _ = write!(
-            s,
-            ",\"ledger\":{{\"max_fill\":{},\"full\":{FULL},\"cells_over\":{},\"fnv\":\"{:08x}\",\"agrees\":{}}}",
-            l.max_fill, l.cells_over, l.fnv, l.agrees
-        );
+        s.push_str(",\"ledger\":");
+        self.ledger.json(s);
         let p = &self.plan;
         let _ = write!(
             s,
@@ -407,7 +417,7 @@ pub fn estimate(walks: u32) -> u32 {
 /// The compose job's parts: prepare, then the order job's five (merge,
 /// greedy, the 2-opt's lists, the 2-opt, join). Its finished part is never
 /// reported here: the picture job moves on first.
-const COMPOSE_PARTS: u32 = 6;
+pub const COMPOSE_PARTS: u32 = 6;
 
 /// Parts of the picture job, counted from its own start.
 pub const PART_MAKE: u32 = 0;

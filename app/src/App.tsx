@@ -1,17 +1,18 @@
-// The app's skeleton (PLAN.md §11, S1): one page for now, the engine check.
-// The screens of PLAN.md §6 (Now, Studio, Import, Queue, Gallery, Controls,
-// Journal) come in later steps.
+// The app's skeleton (PLAN.md §11, S1): one page for now, with Chladni
+// figures end to end (S1 item 4) and the engine check. The screens of
+// PLAN.md §6 (Now, Studio, Import, Queue, Gallery, Controls, Journal) come
+// in later steps.
 
 import { useEffect, useState } from "preact/hooks";
+import { Chladni } from "./Chladni.tsx";
 import { EngineClient } from "./engine/client.ts";
 import { JOB_GOLDEN } from "./engine/engine.ts";
 import { goldenSizes, type Check, type GoldenReport } from "./golden/golden.ts";
+import { fmt, send, Timings } from "./page.tsx";
 
 const client = new EngineClient();
 
 type State = "idle" | "running" | "passed" | "failed";
-
-const fmt = (ms: number) => (ms < 10 ? `${ms.toFixed(1)} ms` : `${Math.round(ms)} ms`);
 
 /** Cancels a long job from the page, as the studio will: by a message to the worker. */
 async function pageCancel(): Promise<Check> {
@@ -44,42 +45,14 @@ async function pageCancel(): Promise<Check> {
   }
 }
 
-/** Sends the report to the server that served the page (the dev server keeps it; elsewhere it is refused). */
-async function send(report: object): Promise<string> {
-  try {
-    const r = await fetch("/__lp/report", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(report),
-    });
-    return r.ok ? "The report went to the server." : `The server didn't take the report (${r.status}).`;
-  } catch (e) {
-    return `The report wasn't sent: ${e}`;
-  }
-}
-
-function Timings({ ms }: { ms: Record<string, number> }) {
-  return (
-    <table class="timings">
-      <caption>Time per part</caption>
-      <tbody>
-        {Object.entries(ms).map(([part, t]) => (
-          <tr key={part}>
-            <th>{part}</th>
-            <td>{fmt(t)}</td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
-  );
-}
-
 export function App() {
   const [versions, setVersions] = useState("loading the engine…");
   const [checks, setChecks] = useState<Check[]>([]);
   const [state, setState] = useState<State>("idle");
   const [report, setReport] = useState<GoldenReport>();
   const [sent, setSent] = useState("");
+  // One at a time, so neither's times include the other's work in the worker.
+  const [drawing, setDrawing] = useState(false);
 
   async function run() {
     setState("running");
@@ -128,6 +101,7 @@ export function App() {
         <h1>Living Picture</h1>
         <p>{versions}</p>
       </header>
+      <Chladni client={client} blocked={state === "running"} onBusy={setDrawing} />
       <section>
         <h2>Engine check</h2>
         <p class="env">
@@ -135,10 +109,11 @@ export function App() {
           {crossOriginIsolated ? "cross-origin isolated" : "not cross-origin isolated"}
         </p>
         <p>
-          The golden test: the engine's fingerprint (libm and mulberry32) against golden.json, a resumable job at two
-          step sizes, cancelling, and a new instance after a trap.
+          The golden test: the engine's fingerprint (mulberry32, libm, a test picture through the composer, the
+          planner and the ink preview, and the generator families) against golden.json, as a resumable job in one go
+          and at two step sizes; then cancelling, and a new instance after a trap.
         </p>
-        <button type="button" onClick={run} disabled={state === "running"}>
+        <button type="button" onClick={run} disabled={state === "running" || drawing}>
           {state === "running" ? "Running…" : "Run the golden test"}
         </button>
         {state === "passed" && <p class="verdict ok">Every check passed.</p>}

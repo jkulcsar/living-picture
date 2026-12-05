@@ -103,3 +103,160 @@ button {
 .timings td {
   text-align: right;
 }
+
+/* Chladni figures (app/src/Chladni.tsx). Phone first: big enough to tap,
+   16 px inputs so iOS doesn't zoom on focus. */
+
+section + section {
+  margin-top: 2rem;
+  border-top: 1px solid color-mix(in srgb, var(--muted) 30%, transparent);
+}
+
+.params {
+  margin: 1rem 0 0.5rem;
+}
+
+.params label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  font-size: 0.9rem;
+}
+
+.params label span {
+  font-weight: 600;
+}
+
+.params small,
+.muted {
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.fields {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+input {
+  font: inherit;
+  font-size: 1rem;
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 2.75rem;
+  padding: 0.4rem 0.6rem;
+  border-radius: 0.5rem;
+  border: 1px solid var(--muted);
+  background: canvas;
+  color: canvastext;
+  font-variant-numeric: tabular-nums;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}
+
+.row .seed {
+  flex: 1 1 7rem;
+}
+
+.row button {
+  min-height: 2.75rem;
+}
+
+button:disabled {
+  opacity: 0.5;
+}
+
+button.primary {
+  /* Fills what is left of its row, or a row of its own on a phone. */
+  flex: 1 0 6.5rem;
+  border-color: canvastext;
+  font-weight: 600;
+}
+
+.label,
+.seed-error {
+  margin: 0.5rem 0 0;
+  min-height: 1.45em;
+  font-size: 0.9rem;
+  /* A refused value can be a long run of digits. */
+  overflow-wrap: anywhere;
+}
+
+.label.bad,
+.seed-error {
+  color: var(--bad);
+}
+
+/* The draw's progress, or why the last draw failed: one line whose space
+   is kept while empty, so the sheet doesn't move when a draw starts. */
+.status {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 1.6rem;
+  margin: 0.5rem 0;
+  font-size: 0.9rem;
+}
+
+.status .stage {
+  flex: 0 1 auto;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.status progress {
+  flex: 1 0 5rem;
+  min-width: 0;
+}
+
+.status .verdict {
+  overflow-wrap: anywhere;
+}
+
+canvas.sheet {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 420 / 297;
+  margin: 0.75rem 0;
+  border: 1px solid color-mix(in srgb, var(--muted) 45%, transparent);
+  box-shadow: 0 1px 4px color-mix(in srgb, canvastext 12%, transparent);
+}
+
+.caption-text {
+  margin: 0 0 0.5rem;
+  font-size: 0.85rem;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+/* The last draw's, while the next one runs. */
+.summary.stale {
+  opacity: 0.45;
+}
+
+.summary dl {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.25rem 1rem;
+  margin: 0 0 0.5rem;
+  font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.summary dt {
+  color: var(--muted);
+}
+
+.summary dd {
+  margin: 0;
+}

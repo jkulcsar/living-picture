@@ -1,7 +1,7 @@
 //! The golden fingerprint (PLAN.md §3): proof that every build of the engine
 //! computes the same bits, on the Mac, in V8, in Safari and on the Pi 1.
 //!
-//! Three parts, computed in this order:
+//! Four parts, computed in this order:
 //!
 //! 1. **mulberry32.** For each seed of [`MULBERRY32_SEEDS`], its first
 //!    `sizes.mulberry32` outputs; one FNV-1a hash over all of them, each as
@@ -19,6 +19,11 @@
 //!    random walks and a caption, through the compose job (clip, simplify,
 //!    the ink cap, order), the motion planner and the ink preview, with
 //!    hashes of what each gives. Left out when `sizes.picture` is 0.
+//! 4. **The generators** ([`generators`]): for each family, its defaults
+//!    and then `vary(seed)` for the first seeds of [`generators::SEEDS`],
+//!    `sizes.generators` pictures in all a family, at the kit's picture
+//!    area: hashes of the raw paths and of the composed picture, and its
+//!    ledger. Left out when `sizes.generators` is 0.
 //!
 //! The fingerprint is a resumable [`Job`], so the golden test also shows
 //! that a job's result doesn't depend on its step sizes. `golden.json`, next
@@ -35,8 +40,10 @@ use crate::hash::Fnv1a32;
 use crate::job::{Job, Progress};
 use crate::rand::Mulberry32;
 
+pub mod generators;
 pub mod picture;
 
+use generators::{GeneratorsJob, GeneratorsPrint};
 use picture::{PictureJob, PicturePrint};
 
 /// The expected fingerprint, with the engine version it belongs to.
@@ -54,11 +61,14 @@ pub struct Sizes {
     pub samples: u32,
     /// Walks in the test picture; 0 leaves the picture out.
     pub picture: u32,
+    /// Pictures per generator family: its defaults, then `vary(seed)` for
+    /// each of [`generators::SEEDS`] in turn; 0 leaves the generators out.
+    pub generators: u32,
 }
 
 impl Sizes {
     /// The sizes `golden.json` was made with.
-    pub const GOLDEN: Sizes = Sizes { mulberry32: 100_000, samples: 100_000, picture: 1_200 };
+    pub const GOLDEN: Sizes = Sizes { mulberry32: 100_000, samples: 100_000, picture: 1_200, generators: 3 };
     /// The most a fingerprint takes of mulberry32 or samples, so its units
     /// fit in a `u32`.
     pub const MAX: u32 = 50_000_000;
@@ -66,15 +76,21 @@ impl Sizes {
     /// near the browser's limit for a picture (`engine-wasm`). At 100,000
     /// walks the job took 223 MB of WebAssembly memory.
     pub const MAX_WALKS: u32 = 20_000;
+    /// The most generator pictures a family: its defaults and every seed.
+    pub const MAX_GENERATORS: u32 = generators::MAX_PICTURES;
 
     /// Units of work of mulberry32 and the maths probe: one per output and
-    /// one per sample. The picture's units are known only as it goes.
+    /// one per sample. The picture's and the generators' units are known
+    /// only as they go.
     pub const fn total(self) -> u32 {
         MULBERRY32_SEEDS.len() as u32 * self.mulberry32 + Function::ALL.len() as u32 * self.samples
     }
 
     pub const fn is_valid(self) -> bool {
-        self.mulberry32 <= Self::MAX && self.samples <= Self::MAX && self.picture <= Self::MAX_WALKS
+        self.mulberry32 <= Self::MAX
+            && self.samples <= Self::MAX
+            && self.picture <= Self::MAX_WALKS
+            && self.generators <= Self::MAX_GENERATORS
     }
 }
 
@@ -370,6 +386,8 @@ pub struct Fingerprint {
     pub maths: Vec<FunctionPrint>,
     /// When `sizes.picture` isn't 0.
     pub picture: Option<PicturePrint>,
+    /// When `sizes.generators` isn't 0.
+    pub generators: Option<GeneratorsPrint>,
 }
 
 impl Fingerprint {
@@ -401,6 +419,10 @@ impl Fingerprint {
             s.push_str(",\"picture\":");
             p.json(&mut s);
         }
+        if let Some(g) = &self.generators {
+            s.push_str(",\"generators\":");
+            g.json(&mut s);
+        }
         s.push('}');
         s
     }
@@ -411,6 +433,7 @@ enum Stage {
     Mulberry32 { seed: usize, rng: Mulberry32, left: u32 },
     Maths { index: usize, probe: FunctionProbe, left: u32 },
     Picture(Box<PictureJob>),
+    Generators(Box<GeneratorsJob>),
     Done,
 }
 
@@ -426,12 +449,22 @@ pub struct GoldenJob {
     picture: Option<PicturePrint>,
     /// The picture's units, once it is done.
     picture_done: u32,
+    generators: Option<GeneratorsPrint>,
+    /// The generators' units, once they are done.
+    generators_done: u32,
 }
 
 impl GoldenJob {
-    /// Panics if a size is over [`Sizes::MAX`] or [`Sizes::MAX_WALKS`].
+    /// Panics if a size is over [`Sizes::MAX`], [`Sizes::MAX_WALKS`] or
+    /// [`Sizes::MAX_GENERATORS`].
     pub fn new(sizes: Sizes) -> Self {
-        assert!(sizes.is_valid(), "fingerprint sizes over {} or {}: {sizes:?}", Sizes::MAX, Sizes::MAX_WALKS);
+        assert!(
+            sizes.is_valid(),
+            "fingerprint sizes over {}, {} or {}: {sizes:?}",
+            Sizes::MAX,
+            Sizes::MAX_WALKS,
+            Sizes::MAX_GENERATORS
+        );
         let mut job = Self {
             sizes,
             done: 0,
@@ -440,6 +473,8 @@ impl GoldenJob {
             maths: Vec::with_capacity(Function::ALL.len()),
             picture: None,
             picture_done: 0,
+            generators: None,
+            generators_done: 0,
         };
         job.settle();
         job
@@ -464,12 +499,17 @@ impl GoldenJob {
                             Stage::Maths { index: index + 1, probe: FunctionProbe::new(f), left: self.sizes.samples }
                         }
                         None if self.sizes.picture > 0 => Stage::Picture(Box::new(PictureJob::new(self.sizes.picture))),
-                        None => Stage::Done,
+                        None => self.generators_stage(),
                     }
                 }
                 Stage::Picture(job) if job.progress().finished => {
                     self.picture_done = job.progress().done;
                     self.picture = Some((*job).finish());
+                    self.generators_stage()
+                }
+                Stage::Generators(job) if job.progress().finished => {
+                    self.generators_done = job.progress().done;
+                    self.generators = Some((*job).finish());
                     Stage::Done
                 }
                 busy => {
@@ -480,31 +520,53 @@ impl GoldenJob {
         }
     }
 
-    /// The picture's units are an estimate until it is done, so `total`
-    /// can move while the picture is made, composed and ordered.
+    /// The generators' stage, if the sizes ask for one, or done.
+    fn generators_stage(&self) -> Stage {
+        match self.sizes.generators {
+            0 => Stage::Done,
+            n => Stage::Generators(Box::new(GeneratorsJob::new(n))),
+        }
+    }
+
+    /// The picture's and the generators' units are estimates until each is
+    /// done, so `total` can move while they are made, composed and ordered.
     pub fn progress(&self) -> Progress {
+        let (picture_started, generators_started) = match &self.stage {
+            Stage::Mulberry32 { .. } | Stage::Maths { .. } => (false, false),
+            Stage::Picture(_) => (true, false),
+            Stage::Generators(_) | Stage::Done => (true, true),
+        };
+        // (done, total) of each.
         let picture = match &self.stage {
-            Stage::Picture(job) => job.progress(),
-            Stage::Done => Progress { done: self.picture_done, total: self.picture_done, finished: true, part: 0 },
-            _ if self.sizes.picture == 0 => Progress { done: 0, total: 0, finished: true, part: 0 },
-            _ => Progress { done: 0, total: picture::estimate(self.sizes.picture), finished: false, part: 0 },
+            Stage::Picture(job) => (job.progress().done, job.progress().total),
+            _ if picture_started => (self.picture_done, self.picture_done),
+            _ if self.sizes.picture == 0 => (0, 0),
+            _ => (0, picture::estimate(self.sizes.picture)),
+        };
+        let generators = match &self.stage {
+            Stage::Generators(job) => (job.progress().done, job.progress().total),
+            _ if generators_started => (self.generators_done, self.generators_done),
+            _ if self.sizes.generators == 0 => (0, 0),
+            _ => (0, generators::estimate(self.sizes.generators)),
         };
         Progress {
-            done: self.done.saturating_add(picture.done),
-            total: self.sizes.total().saturating_add(picture.total),
+            done: self.done.saturating_add(picture.0).saturating_add(generators.0),
+            total: self.sizes.total().saturating_add(picture.1).saturating_add(generators.1),
             finished: matches!(self.stage, Stage::Done),
             part: self.part(),
         }
     }
 
     /// Which part the job is in: mulberry32 is 0, the functions 1 to 7, the
-    /// picture's parts from 8 ([`picture::part_name`]), and done
+    /// picture's parts from 8 ([`picture::part_name`]), the generators'
+    /// from [`PART_GENERATORS`] ([`generators::part_name`]), and done
     /// [`PART_DONE`]. Within a part, a unit costs about the same.
     pub fn part(&self) -> u32 {
         match &self.stage {
             Stage::Mulberry32 { .. } => 0,
             Stage::Maths { index, .. } => 1 + *index as u32,
             Stage::Picture(job) => PART_PICTURE + job.part(),
+            Stage::Generators(job) => PART_GENERATORS + job.part(),
             Stage::Done => PART_DONE,
         }
     }
@@ -512,16 +574,19 @@ impl GoldenJob {
 
 /// The first of the picture's parts.
 pub const PART_PICTURE: u32 = 1 + Function::ALL.len() as u32;
+/// The first of the generators' parts.
+pub const PART_GENERATORS: u32 = PART_PICTURE + picture::PART_DONE;
 /// The finished job's part.
-pub const PART_DONE: u32 = PART_PICTURE + picture::PART_DONE;
+pub const PART_DONE: u32 = PART_GENERATORS + generators::PART_DONE;
 
-/// A part's name: "mulberry32", a function's name, a picture stage's, or
-/// "done".
+/// A part's name: "mulberry32", a function's name, a picture stage's, a
+/// generator's stage ("chladni: values"), or "done".
 pub fn part_name(part: u32) -> &'static str {
     match part {
         0 => "mulberry32",
         p if p < PART_PICTURE => Function::ALL[p as usize - 1].name(),
-        p => picture::part_name(p - PART_PICTURE),
+        p if p < PART_GENERATORS => picture::part_name(p - PART_PICTURE),
+        p => generators::part_name(p - PART_GENERATORS),
     }
 }
 
@@ -529,7 +594,8 @@ impl Job for GoldenJob {
     type Output = Fingerprint;
 
     /// Ends early where a new part begins (the maths, each function, and
-    /// each of the picture's stages), since a unit's cost changes there.
+    /// each of the picture's and the generators' stages), since a unit's
+    /// cost changes there.
     fn step(&mut self, n: u32) -> Progress {
         let mut budget = n;
         let part = self.part();
@@ -558,6 +624,11 @@ impl Job for GoldenJob {
                     job.step(budget);
                     budget
                 }
+                Stage::Generators(job) => {
+                    // One call, as for the picture.
+                    job.step(budget);
+                    budget
+                }
                 Stage::Done => break,
             };
             budget = budget.saturating_sub(k);
@@ -575,6 +646,7 @@ impl Job for GoldenJob {
             mulberry32: self.mulberry32.finish(),
             maths: self.maths,
             picture: self.picture,
+            generators: self.generators,
         }
     }
 }
@@ -608,7 +680,7 @@ mod tests {
 
     #[test]
     fn to_json_is_valid_json() {
-        let small = fingerprint(Sizes { mulberry32: 3, samples: 30, picture: 0 });
+        let small = fingerprint(Sizes { mulberry32: 3, samples: 30, picture: 0, generators: 0 });
         let v: serde_json::Value = serde_json::from_str(&small.to_json()).unwrap();
         assert_eq!(v["mulberry32"]["count"], 3);
         assert_eq!(v["maths"]["samples"], 30);
@@ -619,12 +691,20 @@ mod tests {
     #[test]
     fn the_result_does_not_depend_on_the_step_size() {
         // Sizes that put stage boundaries off any step's grid, past the
-        // two-argument functions' 256 specials, and a small picture.
-        let sizes = Sizes { mulberry32: 1_001, samples: 1_237, picture: 60 };
+        // two-argument functions' 256 specials, a small picture, and two
+        // generator pictures.
+        let sizes = Sizes { mulberry32: 1_001, samples: 1_237, picture: 60, generators: 2 };
         let once = fingerprint(sizes);
         assert!(once.picture.is_some());
-        // The test picture's longest path: a step can run one whole.
-        let longest = picture::test_picture(60).iter().map(|p| p.points.len() as u32).max().unwrap();
+        assert_eq!(once.generators.as_ref().unwrap().pictures.len(), 2);
+        // The longest path of the test picture and of the generators': a
+        // step can run one whole.
+        let picture_longest = picture::test_picture(60).iter().map(|p| p.points.len()).max().unwrap();
+        let generators_longest = generators::pictures(2).map(|(f, s)| {
+            let paths = crate::generators::generate(generators::generator(f, s), picture::profile().picture).unwrap();
+            paths.iter().map(|p| p.points.len()).max().unwrap()
+        });
+        let longest = generators_longest.fold(picture_longest, usize::max) as u32;
         for n in [1, 2, 7, 255, 256, 1_000, 1_001, 4_096, 1_000_000] {
             let mut job = GoldenJob::new(sizes);
             let mut last = job.progress();
@@ -635,7 +715,7 @@ mod tests {
                 if p.part < PART_PICTURE {
                     assert_eq!(p.total, last.total);
                 }
-                assert!(p.done > last.done || p.part > last.part, "step {n}: {last:?} → {p:?}");
+                assert!(p.done > last.done || p.part != last.part, "step {n}: {last:?} → {p:?}");
                 assert!(p.done - last.done <= n.max(longest), "step {n}: {last:?} → {p:?}");
                 last = p;
             }
@@ -646,7 +726,7 @@ mod tests {
 
     #[test]
     fn the_picture_part_has_every_stage_and_no_cell_over_the_cap() {
-        let f = fingerprint(Sizes { mulberry32: 0, samples: 0, picture: 120 });
+        let f = fingerprint(Sizes { mulberry32: 0, samples: 0, picture: 120, generators: 0 });
         let p = f.picture.as_ref().unwrap();
         assert_eq!(*p, picture::PictureJob::new(120).finish());
         assert_eq!(p.ledger.cells_over, 0);
@@ -659,15 +739,83 @@ mod tests {
         assert_eq!(v["picture"]["walks"], 120);
         assert_eq!(v["picture"]["plan"]["seconds"].as_str().unwrap().parse::<f64>().unwrap(), p.plan.seconds);
         assert_eq!(v["picture"]["caption"]["text"], picture::CAPTION);
+        assert!(v.get("generators").is_none());
         // Without a picture, no picture part.
-        let v: serde_json::Value =
-            serde_json::from_str(&fingerprint(Sizes { mulberry32: 1, samples: 1, picture: 0 }).to_json()).unwrap();
+        let v: serde_json::Value = serde_json::from_str(
+            &fingerprint(Sizes { mulberry32: 1, samples: 1, picture: 0, generators: 0 }).to_json(),
+        )
+        .unwrap();
         assert!(v.get("picture").is_none());
     }
 
     #[test]
-    fn the_picture_steps_through_its_parts_in_order() {
-        let mut job = GoldenJob::new(Sizes { mulberry32: 0, samples: 0, picture: 40 });
+    fn the_generator_part_draws_each_family_s_pictures_within_the_cap() {
+        let f = fingerprint(Sizes { mulberry32: 0, samples: 0, picture: 0, generators: 3 });
+        assert!(f.picture.is_none());
+        let g = f.generators.as_ref().unwrap();
+        assert_eq!(*g, generators::generators_print(3));
+        assert_eq!(g.per_family, 3);
+        let seeds: Vec<Option<u32>> = g.pictures.iter().map(|p| p.seed).collect();
+        assert_eq!(seeds, [None, Some(1), Some(2)]);
+        let profile = picture::profile();
+        for p in &g.pictures {
+            let made = generators::generator(crate::generators::Family::Chladni, p.seed);
+            assert_eq!(p.generator, made);
+            // The raw print is the generator's paths, at the kit's picture.
+            let raw = crate::generators::generate(made, profile.picture).unwrap();
+            assert_eq!(p.raw, picture::PathsPrint::of(&raw));
+            // Composed, within the cap: the S1 gate.
+            assert_eq!(p.ledger.cells_over, 0, "{p:?}");
+            assert!(p.ledger.agrees && p.ledger.max_fill > 0, "{p:?}");
+            assert!(p.composed.paths > 0 && p.composed.points < p.raw.points, "{p:?}");
+        }
+        // The pictures differ from each other.
+        assert!(g.pictures.windows(2).all(|w| w[0].raw.fnv != w[1].raw.fnv));
+        let v: serde_json::Value = serde_json::from_str(&f.to_json()).unwrap();
+        let pictures = v["generators"]["pictures"].as_array().unwrap();
+        assert_eq!(pictures.len(), 3);
+        assert_eq!(pictures[0]["seed"], serde_json::Value::Null);
+        assert_eq!(pictures[0]["family"], "chladni");
+        assert_eq!(pictures[0]["params"], serde_json::json!({ "n": 3, "m": 7, "levels": 7 }));
+        assert_eq!(pictures[1]["seed"], 1);
+        assert_eq!(pictures[2]["params"], serde_json::json!({ "n": 2, "m": 9, "levels": 6 }));
+        assert_eq!(v["generators"]["area_um"], serde_json::json!([8_000, 8_000, 412_000, 289_000]));
+        assert_eq!(pictures[2]["ledger"]["cells_over"], 0);
+        // One picture a family: the defaults alone.
+        let one = fingerprint(Sizes { mulberry32: 0, samples: 0, picture: 0, generators: 1 });
+        assert_eq!(one.generators.unwrap().pictures, g.pictures[..1]);
+    }
+
+    #[test]
+    fn the_generators_estimate_is_near_their_units() {
+        for n in 1..=Sizes::MAX_GENERATORS {
+            let mut job = generators::GeneratorsJob::new(n);
+            let first = job.progress().total;
+            assert_eq!(first, generators::estimate(n));
+            while !job.step(10_000).finished {}
+            let done = job.progress().done;
+            let ratio = first as f64 / done as f64;
+            assert!((0.8..1.25).contains(&ratio), "{n} a family: estimated {first}, did {done}");
+        }
+    }
+
+    #[test]
+    fn the_generators_parts_come_round_for_each_picture() {
+        let mut job = GoldenJob::new(Sizes { mulberry32: 0, samples: 0, picture: 0, generators: 2 });
+        let mut parts = vec![job.progress().part];
+        while !job.progress().finished {
+            let p = job.step(500).part;
+            if parts.last() != Some(&p) {
+                parts.push(p);
+            }
+        }
+        let picture: Vec<u32> = (PART_GENERATORS..PART_DONE).collect();
+        assert_eq!(parts, [&picture[..], &picture[..], &[PART_DONE]].concat());
+    }
+
+    #[test]
+    fn the_picture_and_the_generators_step_through_their_parts_in_order() {
+        let mut job = GoldenJob::new(Sizes { mulberry32: 0, samples: 0, picture: 40, generators: 1 });
         let mut parts = vec![job.progress().part];
         while !job.progress().finished {
             let p = job.step(50).part;
@@ -677,15 +825,17 @@ mod tests {
         }
         assert_eq!(parts.first(), Some(&PART_PICTURE));
         assert_eq!(parts.last(), Some(&PART_DONE));
-        assert!(parts.windows(2).all(|w| w[0] < w[1] || (w[0] >= PART_PICTURE + 3 && w[1] >= PART_PICTURE + 3)));
-        // Every part from the picture's first to done, with no gap: the
-        // app names parts by number (`GOLDEN_PARTS` in app/src/golden).
+        // Order's stages come round for each pen.
+        let order = PART_PICTURE + 3..PART_PICTURE + picture::PART_PLAN;
+        assert!(parts.windows(2).all(|w| w[0] < w[1] || (order.contains(&w[0]) && order.contains(&w[1]))));
+        // Every part from the picture's first to done, with no gap, as the
+        // app's test of the part names expects (app/src/golden).
         let mut seen = parts.clone();
         seen.sort();
         seen.dedup();
         assert_eq!(seen, (PART_PICTURE..=PART_DONE).collect::<Vec<_>>());
         assert_eq!(part_name(PART_PICTURE + picture::PART_PLAN), "picture: plan");
-        assert_eq!(part_name(PART_DONE - 1), "picture: ink");
+        assert_eq!(part_name(PART_GENERATORS - 1), "picture: ink");
         assert!((0..PART_DONE).all(|p| part_name(p) != "done"));
         // Every name, in order: the app asks the engine for them
         // (`lp_job_part_name`), so this pins what its report books times to.
@@ -710,9 +860,26 @@ mod tests {
                 "picture: join",
                 "picture: plan",
                 "picture: ink",
+                "chladni: values",
+                "chladni: contours",
+                "chladni: clip, simplify, cap",
+                "chladni: merge",
+                "chladni: greedy order",
+                "chladni: 2-opt lists",
+                "chladni: 2-opt",
+                "chladni: join",
                 "done"
             ]
         );
+        // A generator's parts are its family's, then the compose job's.
+        let f = crate::generators::Family::Chladni;
+        for p in 0..f.parts() {
+            assert_eq!(part_name(PART_GENERATORS + p), std::format!("chladni: {}", f.part_name(p)));
+        }
+        for p in 0..6 {
+            let name = part_name(PART_GENERATORS + f.parts() + p);
+            assert_eq!(name, std::format!("chladni: {}", crate::picture::ComposeJob::part_name(p)));
+        }
         // The compose job's parts are the picture's, shifted by one.
         for p in 0..6 {
             let name = part_name(PART_PICTURE + picture::PART_COMPOSE + p);
@@ -728,7 +895,7 @@ mod tests {
 
     #[test]
     fn a_step_ends_where_a_part_begins() {
-        let sizes = Sizes { mulberry32: 10, samples: 10, picture: 0 };
+        let sizes = Sizes { mulberry32: 10, samples: 10, picture: 0, generators: 0 };
         let mut job = GoldenJob::new(sizes);
         let mut ends = vec::Vec::new();
         while !job.progress().finished {
@@ -741,7 +908,7 @@ mod tests {
     #[test]
     fn a_step_that_ends_exactly_at_a_part_reports_the_new_part() {
         // 125 × 8 = 1,000 units of mulberry32: a step of 1,000 isn't short.
-        let mut job = GoldenJob::new(Sizes { mulberry32: 125, samples: 100_000, picture: 0 });
+        let mut job = GoldenJob::new(Sizes { mulberry32: 125, samples: 100_000, picture: 0, generators: 0 });
         assert_eq!(job.step(0).part, 0);
         let p = job.step(1_000);
         assert_eq!((p.done, p.part, p.finished), (1_000, 1, false));
@@ -750,7 +917,7 @@ mod tests {
 
     #[test]
     fn stepping_zero_only_reports() {
-        let mut job = GoldenJob::new(Sizes { mulberry32: 10, samples: 10, picture: 0 });
+        let mut job = GoldenJob::new(Sizes { mulberry32: 10, samples: 10, picture: 0, generators: 0 });
         job.step(5);
         let p = job.progress();
         assert_eq!(job.step(0), p);
@@ -759,7 +926,7 @@ mod tests {
 
     #[test]
     fn finish_runs_what_is_left() {
-        let sizes = Sizes { mulberry32: 50, samples: 200, picture: 0 };
+        let sizes = Sizes { mulberry32: 50, samples: 200, picture: 0, generators: 0 };
         let mut job = GoldenJob::new(sizes);
         job.step(333);
         assert_eq!(job.finish(), fingerprint(sizes));
@@ -767,21 +934,21 @@ mod tests {
 
     #[test]
     fn empty_sizes_finish_at_once() {
-        let job = GoldenJob::new(Sizes { mulberry32: 0, samples: 0, picture: 0 });
+        let job = GoldenJob::new(Sizes { mulberry32: 0, samples: 0, picture: 0, generators: 0 });
         assert_eq!(job.progress(), Progress { done: 0, total: 0, finished: true, part: PART_DONE });
         let f = job.finish();
         assert_eq!(f.mulberry32, Fnv1a32::new().finish());
         assert_eq!(f.maths.len(), 7);
         // Only mulberry32, or only maths.
         assert!(
-            GoldenJob::new(Sizes { mulberry32: 0, samples: 3, picture: 0 })
+            GoldenJob::new(Sizes { mulberry32: 0, samples: 3, picture: 0, generators: 0 })
                 .finish()
                 .maths
                 .iter()
                 .all(|p| p.outputs != Fnv1a32::new().finish())
         );
         assert_eq!(
-            fingerprint(Sizes { mulberry32: 3, samples: 0, picture: 0 }).maths[0].outputs,
+            fingerprint(Sizes { mulberry32: 3, samples: 0, picture: 0, generators: 0 }).maths[0].outputs,
             Fnv1a32::new().finish()
         );
     }
@@ -789,12 +956,18 @@ mod tests {
     #[test]
     #[should_panic(expected = "fingerprint sizes over")]
     fn oversized_jobs_are_refused() {
-        GoldenJob::new(Sizes { mulberry32: Sizes::MAX + 1, samples: 0, picture: 0 });
+        GoldenJob::new(Sizes { mulberry32: Sizes::MAX + 1, samples: 0, picture: 0, generators: 0 });
+    }
+
+    #[test]
+    #[should_panic(expected = "fingerprint sizes over")]
+    fn too_many_generator_pictures_are_refused() {
+        GoldenJob::new(Sizes { mulberry32: 0, samples: 0, picture: 0, generators: Sizes::MAX_GENERATORS + 1 });
     }
 
     #[test]
     fn probe_matches_the_job() {
-        let sizes = Sizes { mulberry32: 1, samples: 500, picture: 0 };
+        let sizes = Sizes { mulberry32: 1, samples: 500, picture: 0, generators: 0 };
         let f = fingerprint(sizes);
         for (p, &function) in f.maths.iter().zip(Function::ALL.iter()) {
             assert_eq!(*p, probe(function, 500));
@@ -811,7 +984,10 @@ mod tests {
                 h.write_u32(r.next_u32());
             }
         }
-        assert_eq!(fingerprint(Sizes { mulberry32: count, samples: 0, picture: 0 }).mulberry32, h.finish());
+        assert_eq!(
+            fingerprint(Sizes { mulberry32: count, samples: 0, picture: 0, generators: 0 }).mulberry32,
+            h.finish()
+        );
     }
 
     #[test]

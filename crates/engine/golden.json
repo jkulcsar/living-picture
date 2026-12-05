@@ -1,6 +1,95 @@
 {
-  "engine": "0.2.0",
+  "engine": "0.3.0",
   "fingerprint": {
+    "generators": {
+      "area_um": [
+        8000,
+        8000,
+        412000,
+        289000
+      ],
+      "per_family": 3,
+      "pictures": [
+        {
+          "composed": {
+            "fnv": "6ac1e479",
+            "paths": 198,
+            "points": 12465
+          },
+          "family": "chladni",
+          "ledger": {
+            "agrees": true,
+            "cells_over": 0,
+            "fnv": "a5735caa",
+            "full": 1048576,
+            "max_fill": 394969
+          },
+          "params": {
+            "levels": 7,
+            "m": 7,
+            "n": 3
+          },
+          "raw": {
+            "fnv": "38a47ca3",
+            "paths": 198,
+            "points": 19920
+          },
+          "seed": null
+        },
+        {
+          "composed": {
+            "fnv": "ae3cdcbe",
+            "paths": 199,
+            "points": 11969
+          },
+          "family": "chladni",
+          "ledger": {
+            "agrees": true,
+            "cells_over": 0,
+            "fnv": "11365f87",
+            "full": 1048576,
+            "max_fill": 349784
+          },
+          "params": {
+            "levels": 5,
+            "m": 8,
+            "n": 5
+          },
+          "raw": {
+            "fnv": "061897d2",
+            "paths": 199,
+            "points": 18252
+          },
+          "seed": 1
+        },
+        {
+          "composed": {
+            "fnv": "41b69e00",
+            "paths": 233,
+            "points": 13724
+          },
+          "family": "chladni",
+          "ledger": {
+            "agrees": true,
+            "cells_over": 0,
+            "fnv": "768e6bdd",
+            "full": 1048576,
+            "max_fill": 349787
+          },
+          "params": {
+            "levels": 6,
+            "m": 9,
+            "n": 2
+          },
+          "raw": {
+            "fnv": "dd41c02f",
+            "paths": 233,
+            "points": 21027
+          },
+          "seed": 2
+        }
+      ]
+    },
     "maths": {
       "functions": {
         "atan2": {

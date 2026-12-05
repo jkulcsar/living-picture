@@ -145,6 +145,6 @@ describe("the picture calls", () => {
     expect(() => engine.ink(picture, 1_000)).toThrow(EngineError);
     expect(() => engine.ink(picture, 1.9)).toThrow(RangeError);
     expect(() => engine.ink(picture, 2 ** 32 + 1)).toThrow(RangeError);
-    expect(engine.version().abi).toBe(2);
+    expect(engine.version().abi).toBe(3);
   });
 });

@@ -27,4 +27,8 @@ it("rejects requests pending at the failure and every one after it", async () =>
   await expect(client.version()).rejects.toThrow(/failed to start/);
   await expect(client.golden()).rejects.toThrow(/failed to start/);
   await expect(client.job(1).result).rejects.toThrow(/failed to start/);
+  await expect(client.generator("chladni", { from: "defaults" })).rejects.toThrow(/failed to start/);
+  await expect(client.caption("a")).rejects.toThrow(/failed to start/);
+  await expect(client.budget(new Uint8Array(0))).rejects.toThrow(/failed to start/);
+  await expect(client.ink(new Uint8Array(0), 1)).rejects.toThrow(/failed to start/);
 });

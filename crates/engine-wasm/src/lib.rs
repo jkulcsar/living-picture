@@ -1,7 +1,7 @@
 //! The browser's interface to the engine (PLAN.md §3): plain `extern "C"`
 //! exports, no glue code. `app/src/engine/engine.ts` is the other half.
 //!
-//! # The ABI, version 2
+//! # The ABI, version 3
 //!
 //! - **Buffers** cross in the module's memory. `lp_alloc(len)` returns a
 //!   block of `len` bytes aligned to 8, and `lp_free(ptr, len)` gives it
@@ -26,7 +26,8 @@
 //! - **Jobs** (PLAN.md §3, resumable jobs): `lp_job_start` makes one and
 //!   returns its handle, `lp_job_step` runs part of it, `lp_job_finish` runs
 //!   the rest and hands over the result, `lp_job_drop` cancels it.
-//!   `lp_job_part_name` names the parts a step reports.
+//!   `lp_job_part_name` names the parts a step reports. The kinds: 1 the
+//!   golden fingerprint, 2 the compose job, 3 the generator job.
 //! - **Pictures** cross as `paths.bin` (`engine::paths`), read with the
 //!   ABI's own limits: [`LIMITS`] for a picture going into the compose job
 //!   (half a million paths, two million points), [`CAPTION_LIMITS`] for its
@@ -35,12 +36,28 @@
 //!   (kind 2), `lp_budget`, `lp_ink` and `lp_caption` work for the A3
 //!   profile (`engine::profile::Profile::a3`) until the frame serves its
 //!   own.
+//! - **Generators** (PLAN.md §4.1): `lp_generator` describes a family and
+//!   one generator of it (its parameters and their ranges, the values, the
+//!   label), so the app asks for parameters without knowing the family; the
+//!   generator job (kind 3) draws a generator's raw paths over an area,
+//!   held to [`LIMITS`] so the compose job takes them. Both take a
+//!   generator in one form (`read_generator`): `[family: u32]
+//!   [source: u32]`, then nothing (source 0, the family's defaults),
+//!   `[seed: u32]` (1, the family's `vary(seed)`, as the prototype draws
+//!   it) or `[value: f64]` for each of the family's parameters in
+//!   `lp_generator`'s order (2). Values cross as f64, so a family with a
+//!   fractional parameter needs no new layout; a whole parameter refuses a
+//!   fraction. A family is its index in `engine::generators::Family::ALL`
+//!   (0 Chladni).
 //! - **Memory** at those limits, the peak in Node 24, each case in a fresh
 //!   instance (memory never shrinks): `lp_budget` 170 MB for one path of
 //!   three million points, 39 MB for a million short paths; the compose job
 //!   77–125 MB for half a million dots or short strokes, 38–77 MB for one
 //!   path of two million points, under 20 MB for a caption at its limit;
-//!   `lp_ink` at 4 px/mm 48–52 MB; the golden job at its most walks 39 MB.
+//!   `lp_ink` at 4 px/mm 48–52 MB; the golden job at its most walks 39 MB;
+//!   the generator job 37 MB for Chladni's most (modes 19 and 20 with 20
+//!   levels over the largest area, 1,200 mm square: 93 ms), 6 MB for the
+//!   same at the kit's A3 picture.
 //!   With the engine's own limits (ten million points) one budget had
 //!   taken 1.1 GB, and a million paths through the compose job 250 MB. How
 //!   much a phone allows is not measured.
@@ -50,6 +67,19 @@
 //! [samples: u32][walks: u32]`, and with an empty input it makes the golden
 //! picture too, so its JSON has a `picture` key and its parts run on to 17.
 //!
+//! Version 3 added the generators (engine 0.3.0, S1 item 4):
+//! - the golden job's generator pictures: job kind 1 also takes
+//!   `[mulberry32 count: u32][samples: u32][walks: u32][pictures per
+//!   generator family: u32]`, up to `engine::golden::Sizes::MAX_GENERATORS`;
+//!   with an empty input it draws the golden generator pictures too, so its
+//!   JSON has a `generators` key and its parts run on to 25. The 8- and
+//!   12-byte forms draw none;
+//! - the generator job, kind 3, its parts numbered by family
+//!   ([`GENERATOR_PART_STRIDE`]), and `lp_generator`;
+//! - `lp_budget`'s ledger: its JSON also has `fullest_cell` and
+//!   `cells_over`, and it refuses a pen the profile doesn't have, as
+//!   `lp_ink` does.
+//!
 //! The exports compile natively too, so `cargo test` checks the ABI's Rust
 //! half; the WebAssembly build is tested from JavaScript (`app/src/golden`
 //! and `app/src/engine`).
@@ -57,12 +87,16 @@
 use std::alloc::{Layout, alloc, dealloc};
 use std::cell::UnsafeCell;
 use std::collections::BTreeMap;
+use std::fmt::Write as _;
 use std::ptr::NonNull;
 use std::sync::{Mutex, MutexGuard};
 
 use engine::caption::{self, Align};
+use engine::generators::{Family, Generator, GeneratorJob, Param};
+use engine::geom::Rect;
 use engine::golden::{Function, GoldenJob, Sizes};
 use engine::job::{Job, Progress};
+use engine::ledger::{FULL, Ledger};
 use engine::paths::{Limits, Paths};
 use engine::picture::{ComposeJob, Options};
 use engine::plan;
@@ -70,7 +104,7 @@ use engine::profile::Profile;
 use engine::rand::Mulberry32;
 
 /// The ABI's version, reported by `lp_version`.
-pub const ABI: u32 = 2;
+pub const ABI: u32 = 3;
 
 /// Job kind 1: the golden fingerprint (`engine::golden`).
 pub const JOB_GOLDEN: u32 = 1;
@@ -78,6 +112,26 @@ pub const JOB_GOLDEN: u32 = 1;
 /// Job kind 2: a picture through the composer and order
 /// (`engine::picture::ComposeJob`).
 pub const JOB_COMPOSE: u32 = 2;
+
+/// Job kind 3: a generator's raw paths over an area
+/// (`engine::generators::GeneratorJob`).
+pub const JOB_GENERATOR: u32 = 3;
+
+/// A generator job's parts, as `lp_job_step` reports them, are numbered
+/// `family index × GENERATOR_PART_STRIDE + the family's own part`
+/// (`engine::generators::Family::part_name`): families have parts of their
+/// own (Chladni's are the contour tracer's, values then contours), so the
+/// number says whose part it is, and `lp_job_part_name` names it without
+/// being told the family. For Chladni, family 0, the parts are 0 "values",
+/// 1 "contours" and 2 "done".
+pub const GENERATOR_PART_STRIDE: u32 = 1 << 16;
+
+/// A generator's source: the family's defaults.
+pub const FROM_DEFAULTS: u32 = 0;
+/// A generator's source: the family's `vary(seed)`.
+pub const FROM_SEED: u32 = 1;
+/// A generator's source: values given for each parameter.
+pub const FROM_VALUES: u32 = 2;
 
 /// The most a picture holds going into the compose job: past it, the job
 /// would need more memory than a phone can be relied on for (the module's
@@ -191,7 +245,7 @@ fn f64_at(b: &[u8], at: usize) -> f64 {
 
 // ---------- calls ----------
 
-/// The versions, as JSON: `{"engine":"0.2.0","abi":2}`.
+/// The versions, as JSON: `{"engine":"<engine::VERSION>","abi":<ABI>}`.
 #[unsafe(no_mangle)]
 pub extern "C" fn lp_version() -> *mut u8 {
     hook();
@@ -291,9 +345,31 @@ fn json_number(v: f64) -> String {
     if v.is_finite() { format!("{v}") } else { "null".into() }
 }
 
+/// A string in JSON, quoted, with `"`, `\` and control characters escaped.
+fn json_string(s: &str) -> String {
+    let mut out = String::with_capacity(s.len() + 2);
+    out.push('"');
+    for c in s.chars() {
+        match c {
+            '"' => out.push_str("\\\""),
+            '\\' => out.push_str("\\\\"),
+            c if (c as u32) < 0x20 => {
+                let _ = write!(out, "\\u{:04x}", c as u32);
+            }
+            c => out.push(c),
+        }
+    }
+    out.push('"');
+    out
+}
+
 /// A picture's budget (`engine::plan::budget`), as JSON: `seconds`,
 /// `minutes`, `draw_s`, `travel_s`, `pen_s`, `draw_mm`, `travel_mm`,
-/// `lifts` and `segments`. In: the picture's `paths.bin`, in drawing order.
+/// `lifts` and `segments`; and the ink cap's ledger measured from the
+/// paths (`engine::ledger`): `fullest_cell`, the fullest 5 mm cell's ink as
+/// a share of its pen's cap (1 is full), and `cells_over`, the cells over
+/// their cap (none in a composed picture). In: the picture's `paths.bin`,
+/// in drawing order, with the profile's pens only.
 ///
 /// Meant for a composed picture, whose line the ink cap bounds. On raw
 /// input it can take seconds in one call that can't be cancelled: one path
@@ -313,9 +389,11 @@ pub unsafe extern "C" fn lp_budget(ptr: *const u8, len: usize) -> *mut u8 {
 fn budget(input: &[u8]) -> Result<Vec<u8>, String> {
     let paths = read_paths(input, RESULT_LIMITS)?;
     let profile = Profile::a3();
+    check_pens(&paths, &profile)?;
     let b = plan::budget(&paths, &profile.motion, profile.start, Some(profile.park));
+    let ledger = Ledger::measure(profile.grid(), &profile.caps(), &paths);
     Ok(format!(
-        "{{\"seconds\":{},\"minutes\":{},\"draw_s\":{},\"travel_s\":{},\"pen_s\":{},\"draw_mm\":{},\"travel_mm\":{},\"lifts\":{},\"segments\":{}}}",
+        "{{\"seconds\":{},\"minutes\":{},\"draw_s\":{},\"travel_s\":{},\"pen_s\":{},\"draw_mm\":{},\"travel_mm\":{},\"lifts\":{},\"segments\":{},\"fullest_cell\":{},\"cells_over\":{}}}",
         json_number(b.seconds),
         json_number(b.minutes()),
         json_number(b.draw_s),
@@ -324,7 +402,9 @@ fn budget(input: &[u8]) -> Result<Vec<u8>, String> {
         json_number(b.draw_mm),
         json_number(b.travel_mm),
         b.lifts,
-        b.segments
+        b.segments,
+        json_number(ledger.max_fill() as f64 / FULL as f64),
+        ledger.cells_over()
     )
     .into_bytes())
 }
@@ -390,6 +470,138 @@ fn set_caption(input: &[u8]) -> Result<Vec<u8>, String> {
     Ok(caption::caption(text, profile.caption, CAPTION_HEIGHT_UM, Align::Right, 0).to_bin())
 }
 
+/// A generator family and one generator of it, as JSON, so the app asks for
+/// a family's parameters, checks them and labels a picture without knowing
+/// the family. In: a generator (`read_generator`). Out:
+///
+/// ```json
+/// {"family":"chladni","index":0,
+///  "params":[{"name":"n","min":1,"max":20,"whole":true},
+///            {"name":"m","min":1,"max":20,"whole":true},
+///            {"name":"levels","min":0,"max":20,"whole":true}],
+///  "values":{"n":3,"m":7,"levels":7},"seed":null,
+///  "label":"Chladni, modes n = 3, m = 7, 15 contour levels"}
+/// ```
+///
+/// `params` are the family's parameters in the order a generator's values
+/// take them, with the ranges its check holds them to
+/// (`engine::generators::Param`; every one is whole so far); `values` the
+/// generator's, in that order; `seed` the seed `vary` drew them from, or
+/// null; `label` what the caption says of them (the caller adds the seed
+/// and the date). Refuses an unknown family or source, a value that isn't
+/// a whole number, and what the family's check refuses
+/// (`engine::generators::GeneratorError`: a value out of range, Chladni's
+/// equal modes).
+///
+/// # Safety
+/// `ptr` and `len` are a live block from `lp_alloc`, or `len` is 0.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn lp_generator(ptr: *const u8, len: usize) -> *mut u8 {
+    hook();
+    // SAFETY: the caller's promise.
+    let input = unsafe { input(ptr, len) };
+    respond(describe_generator(input))
+}
+
+fn describe_generator(input: &[u8]) -> Result<Vec<u8>, String> {
+    let (generator, seed) = read_generator(input)?;
+    let family = generator.family();
+    let mut s = format!("{{\"family\":{},\"index\":{},\"params\":[", json_string(family.name()), family.index());
+    for (i, p) in family.params().iter().enumerate() {
+        let comma = if i == 0 { "" } else { "," };
+        let _ =
+            write!(s, "{comma}{{\"name\":{},\"min\":{},\"max\":{},\"whole\":true}}", json_string(p.name), p.min, p.max);
+    }
+    s.push_str("],\"values\":{");
+    for (i, (p, v)) in family.params().iter().zip(generator.values()).enumerate() {
+        let comma = if i == 0 { "" } else { "," };
+        let _ = write!(s, "{comma}{}:{v}", json_string(p.name));
+    }
+    let seed = seed.map_or("null".into(), |s| s.to_string());
+    let _ = write!(s, "}},\"seed\":{seed},\"label\":{}}}", json_string(&generator.label()));
+    Ok(s.into_bytes())
+}
+
+/// The families, for a refusal: "0 chladni, 1 …".
+fn families() -> String {
+    let names: Vec<String> = Family::ALL.iter().map(|f| format!("{} {}", f.index(), f.name())).collect();
+    names.join(", ")
+}
+
+/// A generator, in the form `lp_generator` and the generator job take:
+/// `[family: u32][source: u32]`, then
+/// - source 0 ([`FROM_DEFAULTS`]): nothing; the family's defaults;
+/// - source 1 ([`FROM_SEED`]): `[seed: u32]`; the family's `vary(seed)`;
+/// - source 2 ([`FROM_VALUES`]): `[value: f64]` for each of the family's
+///   parameters, in `lp_generator`'s order.
+///
+/// Checked: refuses what [`Generator::check`] refuses, and a value that
+/// isn't a whole number. Returns the generator and its seed, if it came
+/// from one.
+fn read_generator(input: &[u8]) -> Result<(Generator, Option<u32>), String> {
+    if input.len() < 8 {
+        return Err(format!(
+            "a generator is [family: u32][source: u32], then nothing (source 0, the defaults), [seed: u32] (1, vary) or [value: f64] for each parameter (2); got {} bytes",
+            input.len()
+        ));
+    }
+    let index = u32_at(input, 0);
+    let family = Family::ALL
+        .get(index as usize)
+        .copied()
+        .ok_or_else(|| format!("no generator family {index}; the families are {}", families()))?;
+    let rest = &input[8..];
+    let name = family.name();
+    let (generator, seed) = match u32_at(input, 4) {
+        FROM_DEFAULTS if rest.is_empty() => (family.defaults(), None),
+        FROM_DEFAULTS => return Err(format!("{name} from its defaults takes nothing more; got {} bytes", rest.len())),
+        FROM_SEED if rest.len() == 4 => {
+            let seed = u32_at(rest, 0);
+            (family.vary(seed), Some(seed))
+        }
+        FROM_SEED => return Err(format!("{name} from a seed takes [seed: u32]; got {} bytes", rest.len())),
+        FROM_VALUES if rest.len() == 8 * family.params().len() => {
+            let values = family
+                .params()
+                .iter()
+                .zip(rest.as_chunks::<8>().0)
+                .map(|(p, v)| whole(p, f64::from_le_bytes(*v)))
+                .collect::<Result<Vec<u32>, String>>()?;
+            (Generator::from_values(family, &values).expect("a value for each parameter"), None)
+        }
+        FROM_VALUES => {
+            let params: Vec<&str> = family.params().iter().map(|p| p.name).collect();
+            return Err(format!(
+                "{name} from values takes an f64 for each of {}; got {} bytes",
+                params.join(", "),
+                rest.len()
+            ));
+        }
+        source => return Err(format!("no generator source {source}: 0 the defaults, 1 a seed, 2 values")),
+    };
+    generator.check().map_err(|e| e.to_string())?;
+    Ok((generator, seed))
+}
+
+/// A parameter's value as a whole number, or why not. One past u32's range
+/// is refused here; within it, by the family's check, which names the
+/// range too.
+fn whole(p: &Param, v: f64) -> Result<u32, String> {
+    let w = v as u32;
+    if w as f64 == v {
+        Ok(w)
+    } else {
+        Err(format!("{} = {}: it takes a whole number from {} to {}", p.name, number(v), p.min, p.max))
+    }
+}
+
+/// A number as JavaScript writes one: in full, except from 10^21 up and
+/// below 10^-6, which take an exponent ("1e300", not 301 digits).
+fn number(v: f64) -> String {
+    let size = v.abs();
+    if size >= 1e21 || (size < 1e-6 && size != 0.0) { format!("{v:e}") } else { format!("{v}") }
+}
+
 // ---------- jobs ----------
 
 /// A job as the ABI sees it: bytes out.
@@ -427,6 +639,45 @@ impl AbiJob for Compose {
         within(out.len(), out.point_count(), self.limits, "the composed picture")?;
         Ok(out.to_bin())
     }
+}
+
+/// The generator job as the ABI runs it: its parts numbered by family
+/// ([`GENERATOR_PART_STRIDE`]), and a result past `limits` refused.
+struct Generate {
+    job: GeneratorJob,
+    family: Family,
+    limits: Limits,
+}
+
+impl AbiJob for Generate {
+    fn step(&mut self, n: u32, _out: &mut Vec<u8>) -> Progress {
+        let p = Job::step(&mut self.job, n);
+        Progress { part: self.family.index() * GENERATOR_PART_STRIDE + p.part, ..p }
+    }
+    /// Refuses a result past the limits ([`LIMITS`]), which the compose job
+    /// would refuse.
+    fn finish(self: Box<Self>) -> Result<Vec<u8>, String> {
+        let out = Job::finish(self.job);
+        within(out.len(), out.point_count(), self.limits, "the generated picture")?;
+        Ok(out.to_bin())
+    }
+}
+
+/// The generator job's input: `[x0: i32][y0: i32][x1: i32][y1: i32]`, the
+/// area in µm (`engine::generators::check_area`: 10 to 1,200 mm a side),
+/// then a generator (`read_generator`).
+fn generator_job(input: &[u8]) -> Result<Generate, String> {
+    if input.len() < 16 {
+        return Err(format!(
+            "the generator job takes [x0: i32][y0: i32][x1: i32][y1: i32], its area in µm, then a generator; got {} bytes",
+            input.len()
+        ));
+    }
+    let at = |k: usize| u32_at(input, 4 * k) as i32;
+    let area = Rect::new(at(0), at(1), at(2), at(3));
+    let (generator, _) = read_generator(&input[16..])?;
+    let job = GeneratorJob::new(generator, area).map_err(|e| e.to_string())?;
+    Ok(Generate { job, family: generator.family(), limits: LIMITS })
 }
 
 /// The compose job's input: `[picture length: u32][picture's paths.bin]`,
@@ -469,11 +720,15 @@ fn no_job(handle: u32) -> String {
 }
 
 /// Starts a job. Kind 1, the golden fingerprint, takes an empty input (the
-/// golden sizes), `[mulberry32 count: u32][samples: u32]` (no picture) or
-/// `[mulberry32 count: u32][samples: u32][walks: u32]`. Kind 2, the compose
+/// golden sizes), `[mulberry32 count: u32][samples: u32]` (no picture, no
+/// generators), `[mulberry32 count: u32][samples: u32][walks: u32]` (no
+/// generators) or `[mulberry32 count: u32][samples: u32][walks: u32]
+/// [pictures per generator family: u32]`. Kind 2, the compose
 /// job, takes `[picture length: u32][picture's paths.bin]` and then the
-/// caption's `paths.bin`, or nothing. The payload is the job's handle, a u32
-/// that is never 0.
+/// caption's `paths.bin`, or nothing. Kind 3, the generator job, takes
+/// `[x0: i32][y0: i32][x1: i32][y1: i32]`, its area in µm, then a generator
+/// as `lp_generator` takes it. The payload is the job's handle, a u32 that
+/// is never 0.
 ///
 /// # Safety
 /// `ptr` and `len` are a live block from `lp_alloc`, or `len` is 0.
@@ -488,22 +743,24 @@ pub unsafe extern "C" fn lp_job_start(kind: u32, ptr: *const u8, len: usize) -> 
 fn job_start(kind: u32, input: &[u8]) -> Result<Vec<u8>, String> {
     let job: Box<dyn AbiJob> = match kind {
         JOB_GOLDEN => {
+            let at = |k: usize| if input.len() > 4 * k { u32_at(input, 4 * k) } else { 0 };
             let sizes = match input.len() {
                 0 => Sizes::GOLDEN,
-                8 => Sizes { mulberry32: u32_at(input, 0), samples: u32_at(input, 4), picture: 0 },
-                12 => Sizes { mulberry32: u32_at(input, 0), samples: u32_at(input, 4), picture: u32_at(input, 8) },
-                n => return Err(format!("the golden job takes 0, 8 or 12 bytes; got {n}")),
+                8 | 12 | 16 => Sizes { mulberry32: at(0), samples: at(1), picture: at(2), generators: at(3) },
+                n => return Err(format!("the golden job takes 0, 8, 12 or 16 bytes; got {n}")),
             };
             if !sizes.is_valid() {
                 return Err(format!(
-                    "the golden job takes sizes up to {} and {} walks; got {sizes:?}",
+                    "the golden job takes sizes up to {}, {} walks and {} generator pictures a family; got {sizes:?}",
                     Sizes::MAX,
-                    Sizes::MAX_WALKS
+                    Sizes::MAX_WALKS,
+                    Sizes::MAX_GENERATORS
                 ));
             }
             Box::new(GoldenJob::new(sizes))
         }
         JOB_COMPOSE => Box::new(compose_job(input)?),
+        JOB_GENERATOR => Box::new(generator_job(input)?),
         _ => return Err(format!("no job kind {kind}")),
     };
     let mut jobs = jobs();
@@ -521,9 +778,10 @@ fn job_start(kind: u32, input: &[u8]) -> Result<Vec<u8>, String> {
 /// all of them (one path of two million points in a zigzag took 6 s in a
 /// fresh instance in V8, 1.4 s once warm). The
 /// payload is `[done: u32][total: u32][finished: u32][part: u32]`, then
-/// whatever the job made since its last step (nothing, so far, for either
+/// whatever the job made since its last step (nothing, so far, for any
 /// kind). `part` is the part the next unit belongs to: when it changes, the
-/// caller sizes the next step afresh (`Job::step`).
+/// caller sizes the next step afresh (`Job::step`). A generator job's parts
+/// are numbered by family ([`GENERATOR_PART_STRIDE`]).
 #[unsafe(no_mangle)]
 pub extern "C" fn lp_job_step(handle: u32, n: u32) -> *mut u8 {
     hook();
@@ -543,9 +801,10 @@ pub extern "C" fn lp_job_step(handle: u32, n: u32) -> *mut u8 {
 
 /// Runs what is left of a job and hands over its result; the handle is
 /// then gone. The golden fingerprint's result is its JSON, the compose
-/// job's the picture's `paths.bin`, in drawing order. The compose job
-/// refuses a result past [`RESULT_LIMITS`], and its handle is gone then
-/// too.
+/// job's the picture's `paths.bin`, in drawing order, the generator job's
+/// its raw paths' `paths.bin`, with pen 0 so far. The compose job refuses a
+/// result past [`RESULT_LIMITS`], the generator job one past [`LIMITS`],
+/// and the handle is gone then too.
 #[unsafe(no_mangle)]
 pub extern "C" fn lp_job_finish(handle: u32) -> *mut u8 {
     hook();
@@ -558,13 +817,24 @@ pub extern "C" fn lp_job_finish(handle: u32) -> *mut u8 {
 /// The name of a part of a job of `kind`, as `lp_job_step` numbers them,
 /// for a progress bar or a report: the golden job's are
 /// `engine::golden::part_name`'s, the compose job's
-/// `engine::picture::ComposeJob::part_name`'s. Out: the name, UTF-8.
+/// `engine::picture::ComposeJob::part_name`'s, the generator job's its
+/// family's (`engine::generators::Family::part_name`: "values", "contours"
+/// and "done" for Chladni), the family read from the part's number
+/// ([`GENERATOR_PART_STRIDE`]). Out: the name, UTF-8. Refuses an unknown
+/// kind, and a generator part of no family.
 #[unsafe(no_mangle)]
 pub extern "C" fn lp_job_part_name(kind: u32, part: u32) -> *mut u8 {
     hook();
     respond(match kind {
         JOB_GOLDEN => Ok(engine::golden::part_name(part).as_bytes().to_vec()),
         JOB_COMPOSE => Ok(ComposeJob::part_name(part).as_bytes().to_vec()),
+        JOB_GENERATOR => {
+            let index = part / GENERATOR_PART_STRIDE;
+            match Family::ALL.get(index as usize) {
+                Some(f) => Ok(f.part_name(part % GENERATOR_PART_STRIDE).as_bytes().to_vec()),
+                None => Err(format!("part {part} is of generator family {index}; the families are {}", families())),
+            }
+        }
         _ => Err(format!("no job kind {kind}")),
     })
 }
@@ -683,7 +953,7 @@ mod tests {
     #[test]
     fn version() {
         let v = String::from_utf8(ok(take(lp_version()))).unwrap();
-        assert_eq!(v, format!("{{\"engine\":\"{}\",\"abi\":2}}", engine::VERSION));
+        assert_eq!(v, format!("{{\"engine\":\"{}\",\"abi\":3}}", engine::VERSION));
     }
 
     #[test]
@@ -734,7 +1004,7 @@ mod tests {
 
     #[test]
     fn a_job_steps_and_finishes() {
-        let sizes = Sizes { mulberry32: 100, samples: 300, picture: 0 };
+        let sizes = Sizes { mulberry32: 100, samples: 300, picture: 0, generators: 0 };
         let h = start(&le32(&[sizes.mulberry32, sizes.samples]));
         assert_ne!(h, 0);
         assert_eq!(step(h, 0), Progress { done: 0, total: sizes.total(), finished: false, part: 0 });
@@ -751,6 +1021,24 @@ mod tests {
     }
 
     #[test]
+    fn the_golden_job_takes_each_form_of_its_sizes() {
+        let forms: [(&[u32], Sizes); 3] = [
+            (&[3, 5], Sizes { mulberry32: 3, samples: 5, picture: 0, generators: 0 }),
+            (&[3, 5, 7], Sizes { mulberry32: 3, samples: 5, picture: 7, generators: 0 }),
+            (&[3, 5, 0, 1], Sizes { mulberry32: 3, samples: 5, picture: 0, generators: 1 }),
+        ];
+        for (input, sizes) in forms {
+            let h = start(&le32(input));
+            let json = String::from_utf8(ok(take(lp_job_finish(h)))).unwrap();
+            assert_eq!(json, fingerprint(sizes).to_json(), "{input:?}");
+        }
+        // The generator part's parts are named.
+        let name = |part| String::from_utf8(ok(take(lp_job_part_name(JOB_GOLDEN, part)))).unwrap();
+        assert_eq!(name(engine::golden::PART_GENERATORS), "chladni: values");
+        assert_eq!(name(engine::golden::PART_DONE), "done");
+    }
+
+    #[test]
     fn a_dropped_job_is_gone() {
         let h = start(&le32(&[1000, 1000]));
         step(h, 10);
@@ -764,19 +1052,24 @@ mod tests {
         let a = start(&le32(&[1, 1]));
         let b = start(&le32(&[1, 1]));
         assert_ne!(a, b);
-        let fa: Fingerprint = engine::golden::fingerprint(Sizes { mulberry32: 1, samples: 1, picture: 0 });
+        let fa: Fingerprint =
+            engine::golden::fingerprint(Sizes { mulberry32: 1, samples: 1, picture: 0, generators: 0 });
         assert_eq!(ok(take(lp_job_finish(b))), fa.to_json().into_bytes());
         assert_eq!(lp_job_drop(a), 1);
     }
 
     #[test]
     fn job_start_refuses_bad_input() {
-        let r = lend(&[0; 3], |p, n| unsafe { lp_job_start(JOB_GOLDEN, p, n) });
-        assert!(refused(r).contains("0, 8 or 12 bytes"));
+        for len in [3, 4, 20] {
+            let r = lend(&vec![0; len], |p, n| unsafe { lp_job_start(JOB_GOLDEN, p, n) });
+            assert!(refused(r).contains("0, 8, 12 or 16 bytes"), "{len}");
+        }
         let r = lend(&le32(&[Sizes::MAX + 1, 0]), |p, n| unsafe { lp_job_start(JOB_GOLDEN, p, n) });
         assert!(refused(r).contains("sizes up to"));
         let r = lend(&le32(&[1, 1, Sizes::MAX_WALKS + 1]), |p, n| unsafe { lp_job_start(JOB_GOLDEN, p, n) });
         assert!(refused(r).contains("walks"));
+        let r = lend(&le32(&[1, 1, 0, Sizes::MAX_GENERATORS + 1]), |p, n| unsafe { lp_job_start(JOB_GOLDEN, p, n) });
+        assert!(refused(r).contains("generator pictures a family"));
         assert!(refused(lend(&[], |p, n| unsafe { lp_job_start(99, p, n) })).contains("no job kind 99"));
     }
 
@@ -864,6 +1157,8 @@ mod tests {
         assert!(message.starts_with("the composed picture has "), "{message}");
         assert!(message.ends_with("the picture calls take at most 10 paths and 1000000 points"), "{message}");
         assert_eq!(refused(take(lp_job_finish(handle))), no_job(handle));
+        // The ABI's compose job holds its result to RESULT_LIMITS, which lp_budget and lp_ink take.
+        assert_eq!(compose_job(&compose_params(&picture_bin(), &[])).unwrap().limits, RESULT_LIMITS);
     }
 
     #[test]
@@ -934,6 +1229,274 @@ mod tests {
         let caption = |input: &[u8]| refused(lend(input, |p, n| unsafe { lp_caption(p, n) }));
         assert!(caption(&[0xff, 0xfe]).contains("UTF-8"));
         assert!(caption(&[b'a'; MAX_CAPTION_BYTES + 1]).contains("at most 1024 bytes"));
+    }
+
+    // ---------- generators ----------
+
+    use engine::generators::{GeneratorError, chladni, generate};
+    use serde_json::{Value, json};
+
+    /// A generator in the ABI's form.
+    fn gen_input(family: u32, source: u32, rest: &[u8]) -> Vec<u8> {
+        let mut b = le32(&[family, source]);
+        b.extend_from_slice(rest);
+        b
+    }
+
+    fn f64s(xs: &[f64]) -> Vec<u8> {
+        xs.iter().flat_map(|x| x.to_le_bytes()).collect()
+    }
+
+    fn describe(input: &[u8]) -> Value {
+        serde_json::from_slice(&ok(lend(input, |p, n| unsafe { lp_generator(p, n) }))).unwrap()
+    }
+
+    fn describe_refused(input: &[u8]) -> String {
+        refused(lend(input, |p, n| unsafe { lp_generator(p, n) }))
+    }
+
+    #[test]
+    fn a_family_described_with_its_defaults() {
+        let v = describe(&gen_input(0, FROM_DEFAULTS, &[]));
+        assert_eq!(
+            v,
+            json!({
+                "family": "chladni",
+                "index": 0,
+                "params": [
+                    {"name": "n", "min": 1, "max": 20, "whole": true},
+                    {"name": "m", "min": 1, "max": 20, "whole": true},
+                    {"name": "levels", "min": 0, "max": 20, "whole": true},
+                ],
+                "values": {"n": 3, "m": 7, "levels": 7},
+                "seed": null,
+                "label": "Chladni, modes n = 3, m = 7, 15 contour levels",
+            })
+        );
+        // The keys come in the order of the parameters.
+        let raw = String::from_utf8(ok(lend(&gen_input(0, FROM_DEFAULTS, &[]), |p, n| unsafe { lp_generator(p, n) })))
+            .unwrap();
+        assert!(raw.contains("\"values\":{\"n\":3,\"m\":7,\"levels\":7}"), "{raw}");
+        // Every family describes itself with its parameters.
+        for f in Family::ALL {
+            let v = describe(&gen_input(f.index(), FROM_DEFAULTS, &[]));
+            assert_eq!(v["family"], f.name());
+            let names: Vec<&str> =
+                v["params"].as_array().unwrap().iter().map(|p| p["name"].as_str().unwrap()).collect();
+            let want: Vec<&str> = f.params().iter().map(|p| p.name).collect();
+            assert_eq!(names, want);
+            assert_eq!(v["label"], f.defaults().label());
+        }
+    }
+
+    #[test]
+    fn a_generator_from_a_seed_is_the_family_s_vary() {
+        for seed in [0, 1, 2, 42, 1234, u32::MAX] {
+            let v = describe(&gen_input(0, FROM_SEED, &le32(&[seed])));
+            let g = Family::Chladni.vary(seed);
+            let Generator::Chladni(p) = g;
+            assert_eq!(v["values"], json!({"n": p.n, "m": p.m, "levels": p.levels}), "{seed}");
+            assert_eq!(v["seed"], seed);
+            assert_eq!(v["label"], g.label());
+        }
+    }
+
+    #[test]
+    fn a_generator_from_values_is_checked() {
+        let v = describe(&gen_input(0, FROM_VALUES, &f64s(&[2.0, 9.0, 0.0])));
+        assert_eq!(v["values"], json!({"n": 2, "m": 9, "levels": 0}));
+        assert_eq!(v["seed"], Value::Null);
+        assert_eq!(v["label"], "Chladni, modes n = 2, m = 9, 1 contour level");
+        // -0 is 0.
+        assert_eq!(describe(&gen_input(0, FROM_VALUES, &f64s(&[2.0, 9.0, -0.0])))["values"]["levels"], 0);
+        let values = |xs: &[f64]| describe_refused(&gen_input(0, FROM_VALUES, &f64s(xs)));
+        assert_eq!(values(&[3.5, 7.0, 7.0]), "n = 3.5: it takes a whole number from 1 to 20");
+        assert_eq!(values(&[3.0, f64::NAN, 7.0]), "m = NaN: it takes a whole number from 1 to 20");
+        assert_eq!(values(&[3.0, 7.0, -1.0]), "levels = -1: it takes a whole number from 0 to 20");
+        assert_eq!(values(&[3.0, 7.0, f64::INFINITY]), "levels = inf: it takes a whole number from 0 to 20");
+        assert_eq!(values(&[1e10, 7.0, 7.0]), "n = 10000000000: it takes a whole number from 1 to 20");
+        // From 10^21 up and below 10^-6, with an exponent, as JavaScript writes them.
+        assert_eq!(values(&[1e20, 7.0, 7.0]), "n = 100000000000000000000: it takes a whole number from 1 to 20");
+        assert_eq!(values(&[3.0, 7.0, 1e300]), "levels = 1e300: it takes a whole number from 0 to 20");
+        assert_eq!(values(&[3.0, -1e21, 7.0]), "m = -1e21: it takes a whole number from 1 to 20");
+        assert_eq!(values(&[3.0, 7.0, 5e-324]), "levels = 5e-324: it takes a whole number from 0 to 20");
+        assert_eq!(values(&[3.0, 7.0, 2.5e-7]), "levels = 2.5e-7: it takes a whole number from 0 to 20");
+        assert_eq!(values(&[3.0, 7.0, 0.000001]), "levels = 0.000001: it takes a whole number from 0 to 20");
+        // Whole but out of range, or equal modes: the family's check.
+        assert_eq!(values(&[0.0, 7.0, 7.0]), "n = 0: it takes 1 to 20");
+        assert_eq!(values(&[3.0, 7.0, 21.0]), "levels = 21: it takes 0 to 20");
+        assert_eq!(values(&[4294967295.0, 7.0, 7.0]), "n = 4294967295: it takes 1 to 20");
+        assert_eq!(values(&[5.0, 5.0, 1.0]), "n = m = 5: equal modes cancel everywhere, so there is no figure");
+        assert_eq!(values(&[5.0, 5.0, 1.0]), GeneratorError::SameModes { mode: 5 }.to_string());
+    }
+
+    #[test]
+    fn a_generator_in_a_bad_form_is_refused() {
+        assert!(describe_refused(&[]).starts_with("a generator is [family: u32][source: u32]"));
+        assert!(describe_refused(&[0; 7]).ends_with("got 7 bytes"));
+        assert_eq!(describe_refused(&gen_input(1, 0, &[])), "no generator family 1; the families are 0 chladni");
+        assert_eq!(
+            describe_refused(&gen_input(0, 3, &[])),
+            "no generator source 3: 0 the defaults, 1 a seed, 2 values"
+        );
+        assert_eq!(
+            describe_refused(&gen_input(0, FROM_DEFAULTS, &[0; 4])),
+            "chladni from its defaults takes nothing more; got 4 bytes"
+        );
+        assert_eq!(
+            describe_refused(&gen_input(0, FROM_SEED, &[])),
+            "chladni from a seed takes [seed: u32]; got 0 bytes"
+        );
+        assert_eq!(
+            describe_refused(&gen_input(0, FROM_SEED, &[0; 8])),
+            "chladni from a seed takes [seed: u32]; got 8 bytes"
+        );
+        assert_eq!(
+            describe_refused(&gen_input(0, FROM_VALUES, &f64s(&[3.0, 7.0]))),
+            "chladni from values takes an f64 for each of n, m, levels; got 16 bytes"
+        );
+        assert_eq!(
+            describe_refused(&gen_input(0, FROM_VALUES, &f64s(&[3.0, 7.0, 7.0, 7.0]))),
+            "chladni from values takes an f64 for each of n, m, levels; got 32 bytes"
+        );
+        assert_eq!(
+            describe_refused(&gen_input(0, FROM_VALUES, &[0; 25])),
+            "chladni from values takes an f64 for each of n, m, levels; got 25 bytes"
+        );
+    }
+
+    #[test]
+    fn json_strings_are_escaped() {
+        assert_eq!(json_string("a \"b\" \\ c\n\u{1}é"), "\"a \\\"b\\\" \\\\ c\\u000a\\u0001é\"");
+        let back: String = serde_json::from_str(&json_string("a \"b\" \\ c\n\u{1}é")).unwrap();
+        assert_eq!(back, "a \"b\" \\ c\n\u{1}é");
+    }
+
+    /// The generator job's input: an area, then a generator.
+    fn gen_job_input(area: Rect, generator: &[u8]) -> Vec<u8> {
+        let mut b: Vec<u8> = [area.x0, area.y0, area.x1, area.y1].iter().flat_map(|v| v.to_le_bytes()).collect();
+        b.extend_from_slice(generator);
+        b
+    }
+
+    fn gen_start(input: &[u8]) -> Result<u32, String> {
+        let (status, payload) = lend(input, |p, n| unsafe { lp_job_start(JOB_GENERATOR, p, n) });
+        if status == OK { Ok(u32_at(&payload, 0)) } else { Err(String::from_utf8(payload).unwrap()) }
+    }
+
+    #[test]
+    fn a_generator_job_gives_the_generator_s_paths() {
+        let area = Profile::a3().picture;
+        let g = Family::Chladni.vary(4);
+        let want = generate(g, area).unwrap().to_bin();
+        let Generator::Chladni(p) = g;
+        let values = f64s(&[p.n as f64, p.m as f64, p.levels as f64]);
+        // From a seed and from the same values, in steps: the same paths.
+        for generator in [gen_input(0, FROM_SEED, &le32(&[4])), gen_input(0, FROM_VALUES, &values)] {
+            let h = gen_start(&gen_job_input(area, &generator)).unwrap();
+            let mut parts = vec![step(h, 0).part];
+            let mut p = step(h, 0);
+            while !p.finished {
+                p = step(h, 150);
+                if parts.last() != Some(&p.part) {
+                    parts.push(p.part);
+                }
+            }
+            // Chladni is family 0: its own parts, values, contours, done.
+            assert_eq!(parts, [0, 1, 2]);
+            assert_eq!(ok(take(lp_job_finish(h))), want);
+        }
+        // The defaults, in one go.
+        let h = gen_start(&gen_job_input(area, &gen_input(0, FROM_DEFAULTS, &[]))).unwrap();
+        assert_eq!(ok(take(lp_job_finish(h))), generate(Family::Chladni.defaults(), area).unwrap().to_bin());
+        // At the prototype's area too.
+        let proto = Rect::new(8_000, 8_000, 452_000, 322_000);
+        let h = gen_start(&gen_job_input(proto, &gen_input(0, FROM_VALUES, &f64s(&[5.0, 8.0, 5.0])))).unwrap();
+        let want = generate(Generator::Chladni(chladni::Params { n: 5, m: 8, levels: 5 }), proto).unwrap();
+        assert_eq!(ok(take(lp_job_finish(h))), want.to_bin());
+    }
+
+    #[test]
+    fn a_generator_job_s_parts_are_named_by_family() {
+        let name = |part| String::from_utf8(ok(take(lp_job_part_name(JOB_GENERATOR, part)))).unwrap();
+        assert_eq!(name(0), "values");
+        assert_eq!(name(1), "contours");
+        assert_eq!(name(2), "done");
+        assert_eq!(name(GENERATOR_PART_STRIDE - 1), "done");
+        for f in Family::ALL {
+            for part in 0..=f.parts() {
+                assert_eq!(name(f.index() * GENERATOR_PART_STRIDE + part), f.part_name(part));
+            }
+        }
+        let past = Family::ALL.len() as u32 * GENERATOR_PART_STRIDE;
+        assert_eq!(
+            refused(take(lp_job_part_name(JOB_GENERATOR, past))),
+            format!("part {past} is of generator family 1; the families are 0 chladni")
+        );
+    }
+
+    #[test]
+    fn the_generator_job_refuses_bad_input() {
+        let defaults = gen_input(0, FROM_DEFAULTS, &[]);
+        assert_eq!(
+            gen_start(&[0; 12]).unwrap_err(),
+            "the generator job takes [x0: i32][y0: i32][x1: i32][y1: i32], its area in µm, then a generator; got 12 bytes"
+        );
+        // No generator after the area.
+        assert!(gen_start(&gen_job_input(Profile::a3().picture, &[])).unwrap_err().starts_with("a generator is"));
+        let small = Rect::new(0, 0, 9_999, 50_000);
+        assert_eq!(gen_start(&gen_job_input(small, &defaults)).unwrap_err(), GeneratorError::Area(small).to_string());
+        let backwards = Rect::new(50_000, 0, 0, 50_000);
+        assert!(gen_start(&gen_job_input(backwards, &defaults)).unwrap_err().starts_with("the area, -50 by 50 mm"));
+        let same = gen_input(0, FROM_VALUES, &f64s(&[4.0, 4.0, 2.0]));
+        assert!(gen_start(&gen_job_input(Profile::a3().picture, &same)).unwrap_err().starts_with("n = m = 4"));
+        assert!(
+            gen_start(&gen_job_input(Profile::a3().picture, &gen_input(9, 0, &[]))).unwrap_err().contains("family 9")
+        );
+    }
+
+    #[test]
+    fn a_generator_job_past_its_limits_is_refused_and_gone() {
+        let job = GeneratorJob::new(Family::Chladni.defaults(), Profile::a3().picture).unwrap();
+        let handle = {
+            let mut jobs = jobs();
+            let h = jobs.next;
+            jobs.next += 1;
+            let limits = Limits { paths: 1_000_000, points: 100 };
+            jobs.live.insert(h, Box::new(Generate { job, family: Family::Chladni, limits }));
+            h
+        };
+        let message = refused(take(lp_job_finish(handle)));
+        assert!(message.starts_with("the generated picture has 198 paths and "), "{message}");
+        assert!(message.ends_with("the picture calls take at most 1000000 paths and 100 points"), "{message}");
+        assert_eq!(refused(take(lp_job_finish(handle))), no_job(handle));
+        // The ABI's generator job holds its result to LIMITS, so the compose job takes it.
+        let defaults = gen_job_input(Profile::a3().picture, &gen_input(0, FROM_DEFAULTS, &[]));
+        assert_eq!(generator_job(&defaults).unwrap().limits, LIMITS);
+    }
+
+    #[test]
+    fn a_budget_measures_the_ledger_too() {
+        // A dense figure composed: the cap holds every cell, the fullest
+        // nearly full (99.9 %, `lp gen chladni --n 19 --m 20 --levels 20`).
+        let area = Profile::a3().picture;
+        let raw = generate(Generator::Chladni(chladni::Params { n: 19, m: 20, levels: 20 }), area).unwrap();
+        let profile = Profile::a3();
+        let composed = engine::picture::compose(raw.clone(), Paths::new(), &profile, Options::DEFAULT).unwrap();
+        let v: Value =
+            serde_json::from_slice(&ok(lend(&composed.to_bin(), |p, n| unsafe { lp_budget(p, n) }))).unwrap();
+        let ledger = Ledger::measure(profile.grid(), &profile.caps(), &composed);
+        assert_eq!(v["fullest_cell"].as_f64().unwrap(), ledger.max_fill() as f64 / FULL as f64);
+        assert!(v["fullest_cell"].as_f64().unwrap() > 0.99 && v["fullest_cell"].as_f64().unwrap() <= 1.0);
+        assert_eq!(v["cells_over"], 0);
+        // The knot at the test picture's centre, uncomposed, is over.
+        let knots = engine::golden::picture::test_picture(30).to_bin();
+        let v: Value = serde_json::from_slice(&ok(lend(&knots, |p, n| unsafe { lp_budget(p, n) }))).unwrap();
+        assert!(v["fullest_cell"].as_f64().unwrap() > 1.0);
+        assert!(v["cells_over"].as_u64().unwrap() > 0);
+        let mut seven = Paths::new();
+        seven.push(7, &[engine::geom::Point::new(10_000, 10_000)]);
+        assert_eq!(refused(lend(&seven.to_bin(), |p, n| unsafe { lp_budget(p, n) })), "pen 7: the profile has 2 pens");
     }
 
     #[test]

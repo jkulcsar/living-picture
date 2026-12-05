@@ -1,6 +1,8 @@
 // What the app's servers on the Mac share (PLAN.md §6): the isolation
-// headers, and the endpoint that keeps the engine check's reports. Used by
-// vite.config.ts and scripts/golden-webkit.ts.
+// headers, and the endpoint that keeps the page's reports: the engine
+// check's, and the timings of a generator's picture (the S1 gate records
+// each family's time to the first preview and to the full picture on the
+// phone). Used by vite.config.ts and scripts/golden-webkit.ts.
 
 import { appendFileSync, existsSync, mkdirSync, readFileSync, statSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
@@ -89,6 +91,55 @@ export function judge(report: unknown, golden: Golden, isServed?: (path: string)
   };
 }
 
+/** A timing report, as `timing` reads it. */
+export interface Timing {
+  family: string;
+  ok: boolean;
+  /** From the click to the raw lines on screen, and to the ink preview on screen; null if it failed first. */
+  firstPreviewMs: number | null;
+  fullPictureMs: number | null;
+  /** Why it failed, if it did. */
+  error?: string;
+  engine?: string;
+}
+
+const isTime = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v) && v >= 0;
+
+/**
+ * A generator picture's timings, posted by the page with #chladni (app/src/Chladni.tsx): `kind`
+ * "timing", the family, whether it drew, the two times (numbers, unless it failed), each stage's
+ * time, and why it failed. Throws for a body that isn't one.
+ */
+export function timing(report: unknown): Timing {
+  if (!isObject(report) || report.kind !== "timing") throw new Error("not a timing report");
+  const { family, ok, firstPreviewMs, fullPictureMs, error, stages, engine } = report;
+  if (typeof family !== "string" || family.length === 0 || typeof ok !== "boolean") {
+    throw new Error("not a timing report: family and ok");
+  }
+  if (stages !== undefined && !(isObject(stages) && Object.values(stages).every(isTime))) {
+    throw new Error("not a timing report: stages");
+  }
+  if (engine !== undefined && typeof engine !== "string") throw new Error("not a timing report: engine");
+  if (ok) {
+    if (!isTime(firstPreviewMs) || !isTime(fullPictureMs) || error !== undefined) {
+      throw new Error("not a timing report: a picture that drew has both times and no error");
+    }
+    return { family, ok, firstPreviewMs, fullPictureMs, engine };
+  }
+  if (typeof error !== "string") throw new Error("not a timing report: a picture that failed says why");
+  const time = (v: unknown) => (isTime(v) ? v : null);
+  return { family, ok, firstPreviewMs: time(firstPreviewMs), fullPictureMs: time(fullPictureMs), error, engine };
+}
+
+/** A timing report's line: the family, the two times (or why it failed) and the user agent. */
+export function timingLine(t: Timing, peer: string | undefined, userAgent: unknown): string {
+  const ms = (v: number | null) => (v === null ? "none" : `${Math.round(v)} ms`);
+  const times = `first preview ${ms(t.firstPreviewMs)}, full picture ${ms(t.fullPictureMs)}`;
+  const outcome = t.ok ? times : `FAILED (${printable(t.error, 300)}); ${times}`;
+  const engine = t.engine === undefined ? "" : `, engine ${printable(t.engine, 20)}`;
+  return `[timing] ${printable(t.family, 40)}: ${outcome}${engine} from ${peer}, ${printable(userAgent)}`;
+}
+
 /** A path the page asked for, as a file under `dir`, if it is one. */
 export function servedFile(dir: string, path: string): string | undefined {
   let p: string;
@@ -119,10 +170,12 @@ type Handler = (req: IncomingMessage, res: ServerResponse, next: () => void) => 
 
 /**
  * POST /__lp/report: judges the engine check's report, keeps it and prints a
- * one-line verdict. Same origin only: the Origin and Sec-Fetch-Site checks
- * refuse other pages (Vite answers the CORS preflight of a page on
- * localhost, so JSON-only doesn't keep such a page out by itself). JSON
- * only, at most REPORT_LIMIT bytes.
+ * one-line verdict; or, for a timing report (`kind` "timing"), checks it,
+ * keeps it and prints one line with the family, the two times and the user
+ * agent. Same origin only: the Origin and Sec-Fetch-Site checks refuse
+ * other pages (Vite answers the CORS preflight of a page on localhost, so
+ * JSON-only doesn't keep such a page out by itself). JSON only, at most
+ * REPORT_LIMIT bytes.
  */
 export function reportHandler(options: ReportOptions): Handler {
   const log = options.log ?? ((line: string) => console.log(line));
@@ -173,14 +226,20 @@ export function reportHandler(options: ReportOptions): Handler {
       let stored: string;
       try {
         const report = JSON.parse(Buffer.concat(chunks).toString("utf8")) as Record<string, unknown>;
-        const golden = JSON.parse(readFileSync(options.golden, "utf8")) as Golden;
-        const dir = options.served?.();
-        const verdict = judge(report, golden, dir ? (p) => servedFile(dir, p) !== undefined : undefined);
         const peer = req.socket.remoteAddress;
-        const record = { ...report, received: new Date().toISOString(), peer, verdict: verdict.verdict, reasons: verdict.reasons };
-        stored = JSON.stringify(record) + "\n";
-        const why = verdict.reasons.length ? ` (${printable(verdict.reasons.join("; "), 300)})` : "";
-        line = `[report] ${verdict.verdict.toUpperCase()}${why}: engine ${printable(verdict.engine, 20)} from ${peer}, ${printable(report.userAgent)}`;
+        if (isObject(report) && report.kind === "timing") {
+          const t = timing(report);
+          stored = JSON.stringify({ ...report, received: new Date().toISOString(), peer }) + "\n";
+          line = timingLine(t, peer, report.userAgent);
+        } else {
+          const golden = JSON.parse(readFileSync(options.golden, "utf8")) as Golden;
+          const dir = options.served?.();
+          const verdict = judge(report, golden, dir ? (p) => servedFile(dir, p) !== undefined : undefined);
+          const record = { ...report, received: new Date().toISOString(), peer, verdict: verdict.verdict, reasons: verdict.reasons };
+          stored = JSON.stringify(record) + "\n";
+          const why = verdict.reasons.length ? ` (${printable(verdict.reasons.join("; "), 300)})` : "";
+          line = `[report] ${verdict.verdict.toUpperCase()}${why}: engine ${printable(verdict.engine, 20)} from ${peer}, ${printable(report.userAgent)}`;
+        }
       } catch {
         return answer(400);
       }

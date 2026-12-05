@@ -46,11 +46,33 @@ async function handle(request: Request): Promise<void> {
         break;
       }
       case "job": {
-        const value = await runJob(await h.engine(), request.kind, request.params, {
+        const engine = await h.engine();
+        const value = await runJob(engine, request.kind, request.params, {
           signal: controller.signal,
-          onStep: (s) => post({ id, type: "progress", progress: { done: s.done, total: s.total, n: s.n, ms: s.ms } }),
+          onStep: (s) => {
+            const name = engine.jobPartName(request.kind, s.part);
+            post({ id, type: "progress", progress: { done: s.done, total: s.total, part: s.part, name, n: s.n, ms: s.ms } });
+          },
         });
         post({ id, type: "job", value }, [value.buffer as ArrayBuffer]);
+        break;
+      }
+      case "generator":
+        post({ id, type: "generator", value: (await h.engine()).generator(request.family, request.source) });
+        break;
+      case "caption": {
+        const value = (await h.engine()).caption(request.text);
+        post({ id, type: "caption", value }, [value.buffer as ArrayBuffer]);
+        break;
+      }
+      case "budget":
+        post({ id, type: "budget", value: (await h.engine()).budget(request.paths) });
+        break;
+      case "ink": {
+        const ink = (await h.engine()).ink(request.paths, request.pxPerMm);
+        // Its own buffer, from byte 0: ImageData takes it as it is, and nothing else is transferred with it.
+        const rgba = ink.rgba.byteOffset === 0 && ink.rgba.byteLength === ink.rgba.buffer.byteLength ? ink.rgba : ink.rgba.slice();
+        post({ id, type: "ink", value: { ...ink, rgba } }, [rgba.buffer as ArrayBuffer]);
         break;
       }
     }

@@ -1,7 +1,9 @@
 #!/bin/bash
 # Every test in one command (PLAN.md §11, S1): Rust, the golden test natively
 # and through WebAssembly in V8 and in WebKit (Safari's engine, in the built
-# app's worker), vitest, the type check and the bridge's Python tests. The
+# app's worker), vitest (with the generators against their prototype), the
+# type check, a smoke test of the page drawing Chladni figures in WebKit,
+# and the bridge's Python tests. The
 # golden test's other targets: scripts/golden-pi.sh for the Pi, and the
 # engine check page for Safari on the phone (crates/engine/README.md).
 #
@@ -30,7 +32,7 @@ step "vitest: the golden test in V8, and the TypeScript modules"
 npx vitest run
 step "type check"
 npx tsc --noEmit -p .
-step "the app's build (into target/app-check, not dist/app, which npm run serve may be serving), and the golden test in WebKit"
+step "the app's build (into target/app-check, not dist/app, which npm run serve may be serving), the golden test in WebKit, and Chladni end to end in WebKit at a phone's size"
 node scripts/golden-webkit.ts
 step "the bridge's Python tests"
 (cd pi/bridge && "${LP_BRIDGE_PYTHON:-python3}" -B -m unittest discover -s tests)

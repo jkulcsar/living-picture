@@ -39,9 +39,14 @@ const STEP = 1_000;
 const decoder = new TextDecoder();
 const now = () => performance.now();
 
-/** A golden job's parameters: `[mulberry32 count][samples]`, and `[walks]` for a test picture. */
-export function goldenSizes(mulberry32: number, samples: number, walks?: number): Uint8Array {
-  const sizes = walks === undefined ? [mulberry32, samples] : [mulberry32, samples, walks];
+/**
+ * A golden job's parameters: `[mulberry32 count][samples]`, then `[walks]` for a test picture,
+ * then `[pictures per generator family]` (the defaults, then `vary(seed)` for each golden seed).
+ */
+export function goldenSizes(mulberry32: number, samples: number, walks?: number, generators?: number): Uint8Array {
+  const sizes = [mulberry32, samples];
+  if (walks !== undefined || generators !== undefined) sizes.push(walks ?? 0);
+  if (generators !== undefined) sizes.push(generators);
   return new Uint8Array(new Uint32Array(sizes).buffer);
 }
 
@@ -109,8 +114,9 @@ export async function runGolden(host: EngineHost, options: GoldenOptions = {}): 
     const ok = differences.length === 0;
     return { name: "fingerprint in one go", ok, ms: ms.once, detail: ok ? "matches golden.json" : differences.join("; ") };
   });
-  // The engine names the parts (mulberry32, the maths functions, then the
-  // test picture's stages; order's come round once per pen).
+  // The engine names the parts (mulberry32, the maths functions, the test
+  // picture's stages, then the generators'; order's come round once per pen,
+  // and a generator's stages once per picture).
   const partName = (part: number) => engine.jobPartName(JOB_GOLDEN, part);
   for (const sized of [false, true]) {
     const name = sized ? "fingerprint in steps of about 40 ms" : `fingerprint in steps of ${STEP}`;
@@ -198,12 +204,13 @@ function refusalCheck(engine: Engine): Check {
     refused(() => engine.jobStart(99), /no job kind 99/),
     refused(() => engine.jobStart(JOB_GOLDEN, goldenSizes(50_000_001, 0)), /sizes up to/),
     refused(() => engine.jobStart(JOB_GOLDEN, goldenSizes(1, 1, 20_001)), /walks/),
+    refused(() => engine.jobStart(JOB_GOLDEN, goldenSizes(1, 1, 0, 4)), /generator pictures a family/),
   ].filter(Boolean);
   const alive = !engine.dead && engine.version().abi === ABI;
   return {
     name: "refusals",
     ok: problems.length === 0 && alive,
-    detail: problems.length ? problems.join("; ") : "six bad calls refused; the instance still answers",
+    detail: problems.length ? problems.join("; ") : "seven bad calls refused; the instance still answers",
   };
 }
 

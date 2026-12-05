@@ -93,7 +93,7 @@ describe("runJob", () => {
   });
 
   it("passes a refusal on and leaves no job", async () => {
-    await expect(runJob(engine, JOB_GOLDEN, new Uint8Array(4))).rejects.toThrow(/0, 8 or 12 bytes/);
+    await expect(runJob(engine, JOB_GOLDEN, new Uint8Array(4))).rejects.toThrow(/0, 8, 12 or 16 bytes/);
     expect(engine.jobs()).toBe(0);
   });
 });
