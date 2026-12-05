@@ -14,6 +14,7 @@ extern crate std;
 
 pub mod caption;
 pub mod compose;
+pub mod generators;
 pub mod geom;
 pub mod golden;
 pub mod hash;
