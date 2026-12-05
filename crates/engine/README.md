@@ -10,7 +10,9 @@ get the same bits.
 So far it holds S1's items 1 to 3: the foundations (mulberry32, FNV-1a,
 resumable jobs, the golden fingerprint) and a picture's way from its paths
 to the paper: the composer, order, captions, the motion planner with the
-budget, and the ink preview. The generators follow (S1 item 4).
+budget, and the ink preview. Of S1 item 4, the generators, it holds the
+first family, Chladni figures, on the contour tracer the cylinder and the
+vortex street will share; the other six families follow.
 
 ## The modules
 
@@ -25,9 +27,12 @@ budget, and the ink preview. The generators follow (S1 item 4).
 | [`picture.rs`](src/picture.rs) | `ComposeJob`: a picture and its caption through the composer and order, as one resumable job |
 | [`plan.rs`](src/plan.rs) | the motion planner: the runtime benchmark's look-ahead planner, with Klipper's centripetal limit added; the budget |
 | [`caption.rs`](src/caption.rs) | captions in Hershey's Roman Simplex: fitted to their box, at least 2 mm high, cut with "..." below that |
+| [`generators.rs`](src/generators.rs) | the generator families (one so far), their parameters with their ranges (`Param`, which the app's inputs take through `engine-wasm`'s `lp_generator`), `vary(seed)` and labels, the area's bounds (10 to 1,200 mm a side), and `GeneratorJob`, any family as a resumable job (`engine-wasm`'s job kind 3) |
+| [`generators/contours.rs`](src/generators/contours.rs) | contour lines: the prototype's marching squares and stitching, ported exactly; resumable, a row of the grid a unit |
+| [`generators/chladni.rs`](src/generators/chladni.rs) | Chladni figures: the prototype's plate wave, defaults, `vary` and label, with parameter bounds (modes 1 to 20, levels 0 to 20); at the prototype's area, its lines to the micrometre (in WebAssembly too, against the prototype itself: [`prototype.test.ts`](../../app/src/golden/prototype.test.ts)) |
 | [`ink.rs`](src/ink.rs) | the ink preview: each pen's density per pixel, and the paper's colour dimmed by `exp(−Σ absorb·density)` |
 | [`job.rs`](src/job.rs), [`rand.rs`](src/rand.rs), [`hash.rs`](src/hash.rs) | resumable jobs, mulberry32, FNV-1a |
-| [`golden.rs`](src/golden.rs), [`golden/picture.rs`](src/golden/picture.rs) | the golden fingerprint |
+| [`golden.rs`](src/golden.rs), [`golden/picture.rs`](src/golden/picture.rs), [`golden/generators.rs`](src/golden/generators.rs) | the golden fingerprint |
 
 Each module's doc says what it does, how, and why, with the measurements
 behind its choices. [`FROM_RETRAJECT.md`](../../FROM_RETRAJECT.md) lists what
@@ -93,13 +98,30 @@ it belongs to:
    rounds them. The picture has its own profile and options, copies of
    `Profile::a3`'s values and the defaults, so refitting those doesn't move
    it.
+4. **The generators** ([`golden/generators.rs`](src/golden/generators.rs),
+   since engine 0.3.0): each family's defaults, then its `vary(seed)` for
+   seeds 1 and 2, drawn in the picture part's profile's picture (the kit's,
+   404 × 281 mm at (8, 8) mm) and composed with its options, with no
+   caption. For Chladni that is modes 3 and 7 with 7 levels, 5 and 8 with
+   5, and 2 and 9 with 6. For each picture:
+   - the raw paths and the composed ones: counts and a hash of their
+     `paths.bin`;
+   - the composed picture's ledger, measured from its paths: its fullest
+     cell, the cells over the cap, which must be none (the S1 gate), a hash
+     of every cell, and whether the compose job's ledger agrees.
+
+   No plan and no ink preview: the picture part covers them, and here they
+   would cost the Pi 1 about a second a picture. The part takes 11–12 ms
+   on the Mac (`lp golden`, release) and about 1.6 s on the Pi 1 (the
+   results for 0.3.0, below).
 
 The fingerprint runs as a **resumable job**, and every target computes it
 three ways: in one go, in steps of a fixed size, and in steps of another
 size (`lp`: 1,000 and 65,521; the browser: 1,000, and the sizes `runJob`
 picks: from 1,000 units, up to 4× a step towards 40 ms, afresh at each
-part; about 60 steps of up to 1,024,000 units at these sizes, each under
-40 ms). All three must equal `golden.json`. Around it, the WebAssembly side
+part; 96 steps of up to 1,024,000 units since engine 0.3.0, 34 of them
+in the generator part, each under 40 ms in V8 on the Mac). All three must
+equal `golden.json`. Around it, the WebAssembly side
 also checks that buffers pass in and out intact (mulberry32 against the
 prototype's JavaScript, value by value; 16 MB of `sin` each way in one call
 and in four), that refusals leave the instance alive, that a cancel stops a
@@ -108,9 +130,10 @@ the instance and a new one starts clean, and that no job or memory is left
 behind.
 
 A step ends early where a new part of the job begins (mulberry32, then each
-function, then each stage of the picture), since a unit's cost changes
-there, and reports the part the next unit belongs to; when it changes, the
-browser sizes the next step afresh.
+function, then each stage of the picture, then each stage of each
+generator picture), since a unit's cost changes there, and reports the part
+the next unit belongs to; when it changes, the browser sizes the next step
+afresh.
 Without that, the step that crossed into the maths took 253 ms for a 40 ms
 target. (A short step alone isn't the signal: a step can end exactly where
 a part begins, and then the next one ran 156 ms.)
@@ -139,6 +162,78 @@ back, `npm run golden:webkit` fails the cancel check as the phone did,
 while vitest in V8 stays green. So `npm test` runs the engine check in
 WebKit too ([`scripts/golden-webkit.ts`](../../scripts/golden-webkit.ts)),
 with the same verdict as the LAN server.
+
+### Results, 2026-12-05 (engine 0.3.0)
+
+Engine 0.3.0 adds the generator part (part 4) with Chladni figures, and ABI
+3 the calls the page draws them through (`lp_generator`, job kind 3).
+Every target computed the same fingerprint, in every way it was asked to:
+
+| Target | Result | Fingerprint, one go |
+|---|---|---|
+| Mac mini (M-series), native, debug and release | agrees; 237 unit tests pass in the debug build, 236 in release (one checks a debug assertion), one ignored | 69–71 ms (release, three runs) |
+| V8: Node 24.22 | agrees, all checks pass | — |
+| V8: headless Chrome 158 on the Mac, over HTTPS, in the worker | agrees, all checks pass, two runs | 120 ms, 119 ms |
+| WebKit 27.2 (Playwright's) on the Mac, in the worker | agrees, all checks pass, two runs | 122 ms, 108 ms |
+| Safari 27.2 on the iPhone, over HTTPS, in the worker | agrees, all checks pass, five runs | 81–114 ms |
+| arm32v6-01 (Pi 1 B+, ARMv6, 700 MHz), release | agrees; 236 unit tests pass, one ignored; two runs | 7,609 ms, 8,089 ms |
+
+Chrome on the iPhone wasn't run for 0.3.0.
+
+The generator part's stages, in milliseconds, for its three Chladni
+pictures together (a picture's stages come round again for the next; `lp
+golden` on the Mac, the median of three runs, and on the Pi, its second
+run; the median of the page's five reports on the iPhone):
+
+| Stage | Mac, native | iPhone, Safari | arm32v6-01 |
+|---|---:|---:|---:|
+| values: the plate wave on the grid | 2.7 | 3.9 | 320 |
+| contours: marching squares and stitching | 5.5 | 6.1 | 826 |
+| clip, simplify, cap | 1.5 | 2.0 | 285 |
+| merge | 0.1 | 0.1 | 23 |
+| greedy order | 0.1 | 0.1 | 8 |
+| 2-opt lists | 0.7 | 0.7 | 34 |
+| 2-opt | 0.1 | 0.5 | 21 |
+| join | 0.8 | 1.2 | 111 |
+| all of them | 11.5 | 14.6 | 1,629 |
+
+The Pi 1 took about 140 times the Mac's time over these stages: 1.63 s,
+where the whole fingerprint took 8.1 s in one go (in its first run 1.55 s
+and 7.6 s; 6.1 s with 0.2.0). `lp golden` times the parts in a pass of
+their own, before the run in one go. The picture part's stages took about
+what they took with 0.2.0 on the Mac and the iPhone. On the Pi one of
+them, clip, simplify, cap, took 447 ms in the first run and 570 ms in the
+second, against 448 with 0.2.0; the other eight differed by at most 6 %
+between the two runs.
+
+**The page** (`/#chladni`) draws Chladni's defaults at A3 with today's
+caption: the generator job, its lines on the canvas (the first preview),
+then the caption, the compose job, the budget and the ink preview (the
+full picture), all in the worker but the drawing. Its times run from the
+draw's start (as a tap on Draw starts it; the page, the worker and the
+engine are loaded by then) to the return of the canvas call that draws;
+on the iPhone, one run, the first draw after the page loaded:
+
+| Browser | Canvas | First preview | Full picture |
+|---|---|---:|---:|
+| Safari 27.2 on the iPhone, over HTTPS | 370 CSS px wide at 3×: 3 px/mm, 1,260 × 891 | 22 ms | 63 ms |
+| WebKit 27.2 (Playwright's) on the Mac, at a phone's size, two runs | 390 × 844 at 3×: 3 px/mm, 1,260 × 891 | 15 ms, 14 ms | 51 ms, 48 ms |
+| headless Chrome 158 on the Mac, over HTTPS, two runs | 640 CSS px at 1×: 2 px/mm | 16 ms, 12 ms | 45 ms, 38 ms |
+
+On the iPhone: the parameters 1.4 ms, the generator job 15.8, its lines
+5.1; the caption 0.6, the compose job 8.1, the budget 5.5, the ink
+preview 26.0 and its drawing 0.4. With the caption, the defaults draw in
+12.8 minutes (23.8 m of line, 262 lifts; 12.2 minutes, 23.6 m and 198
+lifts without it, as `chladni.rs` gives), their fullest 5 mm cell at 38 %
+of its cap.
+
+The cancel check stopped the job 71–73 ms after the cancel was due on the
+iPhone and 73–74 ms in Chrome on the Mac, as with 0.1.0. In WebKit on the
+Mac it took 73 ms in one run (`npm run golden:webkit`, after 12 steps) and
+33 ms in the next (`npm test`, after 11): a timer gets its turn at every
+second 40 ms step (`yieldToEventLoop` in `app/src/engine/jobs.ts`), so the
+cancel waits a step more or less. The iPhone's 33 ms with 0.2.0 was the
+same 11-step case.
 
 ### Results, 2026-12-04 (engine 0.2.0)
 
@@ -200,8 +295,8 @@ it was run on (all but Chrome on the iPhone), Safari on the iPhone included
 0.1.0 has had only this fingerprint in git.
 
 **`libm` on the Pi 1**, a call on its own over the probe's inputs (`lp
-golden`'s "libm alone", from the kept report
-`test-results/golden-arm32v6-01.json`; a part's time also covers making the
+golden`'s "libm alone" in the 0.1.0 run, whose report later runs have
+overwritten: `test-results/golden-arm32v6-01.json` holds the latest run's; a part's time also covers making the
 inputs and hashing): sin 1.19 µs, cos 1.19, exp 0.57, ln 1.15, atan2 0.81,
 pow 1.52, hypot 0.69. On the Mac the same loop takes 4–25 ns a call, but its core
 overlaps independent calls, so the ratio (about 50 for sin, about 250 for ln)

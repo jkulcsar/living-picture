@@ -13,8 +13,8 @@ without asking.
 npm test                 # every test: rustfmt, clippy, cargo test, lp golden, vitest (golden in V8), tsc, the build + golden in WebKit, the bridge's Python tests
 npm run vitest           # vitest alone (watch mode); builds the WebAssembly engine first
 npm run golden:pi        # the golden test on arm32v6-01
-npm run golden:webkit    # the golden test in Playwright's WebKit (Safari's engine), part of npm test
-npm run serve            # the app over https://mac.lp.<domain>/ (port 443); /#golden posts a report to test-results/
+npm run golden:webkit    # the golden test and the Chladni smoke test in Playwright's WebKit (Safari's engine), part of npm test
+npm run serve            # the app over https://mac.lp.<domain>/ (port 443); /#golden and /#chladni post reports to test-results/
 bench/runtime/build.sh   # the runtime benchmark, Mac and Pi 1 builds
 ```
 

@@ -9,14 +9,17 @@ measurements and research since. An independent review (Fable, 2026-12-04)
 checked it against the benchmark, the research and the bridge's code; its
 findings are applied.*
 
-**Status, 2026-12-04:** S0 is done. The record-rate test of S4a has its
+**Status, 2026-12-05:** S0 is done. The record-rate test of S4a has its
 first results (§7), and HTTPS on the LAN is set up for the Mac (§6). S1's
 items 1 to 3 are done: the engine has the composer, order, captions, the
-motion planner with the budget and the ink preview (engine 0.2.0, ABI 2).
-The golden test, now with a test picture through all of them, agrees on the
-four targets (the Mac, V8, Safari on the phone, arm32v6-01), and `npm test`
-also runs it in WebKit on the Mac (`crates/engine/README.md`). Item 4 is
-next.
+motion planner with the budget and the ink preview. Item 4 has its first
+family, Chladni figures, end to end (engine 0.3.0, ABI 3): at the
+prototype's area it draws the prototype's lines to the micrometre, the
+golden test with its pictures agrees on the four targets (the Mac, V8,
+Safari on the phone, arm32v6-01), and a page draws it with its budget and
+ink preview, on the phone in 22 ms to the first preview and 63 ms to the
+full picture (`crates/engine/README.md`). `npm test` also runs the golden
+test and that page in WebKit on the Mac. The other six families are next.
 Decisions so far are in §13. The open questions in §14 need answers before
 or during S1 and S2.
 
@@ -123,7 +126,7 @@ imported paths ───┘   clip, simplify,    join,         CoreXY, pen     b
 | Crate | What it is |
 |---|---|
 | `engine` | the library: no I/O, no clock, no threads; everything in this section |
-| `engine-wasm` | the browser's thin interface: a few plain `extern "C"` exports with no glue code, as in `bench/runtime/rust/src/lib.rs` (82 KB there, with scalar arguments only). Paths, images and records cross as byte buffers in WebAssembly memory (alloc, free, call), built and tested in S1 (ABI 2 since S1 item 3, documented in its `lib.rs`). `wasm-bindgen` only if it grows awkward |
+| `engine-wasm` | the browser's thin interface: a few plain `extern "C"` exports with no glue code, as in `bench/runtime/rust/src/lib.rs` (82 KB there, with scalar arguments only). Paths, images and records cross as byte buffers in WebAssembly memory (alloc, free, call), built and tested in S1 (ABI 3 since S1 item 4's first family, documented in its `lib.rs`). `wasm-bindgen` only if it grows awkward |
 | `frame` | the frame service (§5), using `engine` natively |
 | `lp` | a command line for the Mac: any engine stage on files, photos included. For tests, batch runs and the Cooper-mode check in §4.3 |
 
@@ -747,14 +750,20 @@ Pi 1's numbers decided Rust.
    the type check. CI once the repository is on GitHub. *(Done; `npm
    test` also builds the app and runs the bridge's Python tests.)*
 2. Through `engine-wasm`, from the Web Worker: one call that passes buffers
-   in and out, and one resumable job that is cancelled. *(Done: ABI 1, now 2,
+   in and out, and one resumable job that is cancelled. *(Done: ABI 1, now 3,
    in `crates/engine-wasm/src/lib.rs`, the worker in `app/src/worker.ts`.)*
 3. Paths, the composer, order, captions, the motion planner with the
    budget, and the ink preview (with assumed constants until the first
    scan). *(Done: engine 0.2.0 and ABI 2, its modules listed in
    `crates/engine/README.md`; the golden test's picture agrees on the four
    targets.)*
-4. One generator family end to end, then the other six.
+4. One generator family end to end, then the other six. *(Begun: Chladni
+   figures, engine 0.3.0 and ABI 3. At the prototype's area its lines
+   equal the prototype's to the micrometre, so its gate tolerance is 0; its
+   three golden pictures agree on the four targets, none with a 5 mm cell
+   over the cap; on the phone the first preview takes 22 ms and the full
+   picture 63 ms. Its defaults draw in 12.2 minutes (12.8 with the page's
+   caption), short of §4.1's 40, and aren't re-tuned yet. The other six families follow.)*
 5. The Studio screen, SVG import and SVG export.
 6. Housekeeping: once the repository is on GitHub, retraject's
    `LIVING_PICTURE_SOFTWARE.md` becomes a pointer here, and
