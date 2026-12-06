@@ -37,6 +37,27 @@ bench/runtime/build.sh   # the runtime benchmark, Mac and Pi 1 builds
 - `ls`, `cat` and `grep` are aliased (eza, bat, ugrep). Use `command ls`,
   and the like, when the exact output matters.
 - Don't edit a bash script while a background run of it is still going.
+- A script that runs `cargo test` with a timeout must kill the test program
+  too, not only cargo. Python's `subprocess.run(..., timeout=300)` kills cargo
+  alone; the test binary cargo started (it shows up as `engine-<16 hex
+  digits>`) keeps running. On 2026-12-04 a hand-made mutation check of
+  `ink.rs` (one changed line per run, in a scratchpad copy of the workspace)
+  hit two mutants that loop forever. The two test binaries were left behind
+  and each ran at 100 % of a core for two days, until they were found and
+  stopped on 2026-12-06. Start the run in its own process group and kill the
+  group:
+
+  ```python
+  p = subprocess.Popen(cmd, cwd=root, env=env, start_new_session=True,
+                       stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+  try:
+      out, err = p.communicate(timeout=300)
+  except subprocess.TimeoutExpired:
+      os.killpg(p.pid, signal.SIGKILL)  # cargo and the test binary
+      out, err = p.communicate()
+  ```
+
+  After a run like this, `pgrep -fl 'target/debug'` should find nothing.
 
 ## The Pis and the home network
 
