@@ -23,6 +23,12 @@ Not copied into the app: the picture-generator prototype
 rather than copied (see `PLAN.md` §4.1); `gen.js` is here only as the
 tests' reference.
 
+## Moved, not copied
+
+| Here | From retraject | Changed in the move |
+|---|---|---|
+| `LIVING_PICTURE.md` | `LIVING_PICTURE.md`, moved on 2026-12-10 at commit `bf2ebfd`, where its history stays; retraject keeps a pointer | the links to `HARDWARE.md` and `MECHANICS.md`, which stay in retraject, go to its copy on GitHub; the software plan's link goes to `PLAN.md`; the kit's arrival on 2026-12-10 recorded. From here on it is changed only here |
+
 ## Ported, not copied
 
 | Here | From | What changed |

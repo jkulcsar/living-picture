@@ -1,13 +1,12 @@
 # Living Picture: the software plan
 
-*The software track of retraject's
-[`LIVING_PICTURE.md`](https://github.com/jkulcsar/retraject/blob/master/LIVING_PICTURE.md),
-the build plan for the frame. It began as retraject's
-`LIVING_PICTURE_SOFTWARE.md` (draft of 2026-12-03, commit b1ed0bf) and moved
-here as this repository's founding plan, updated with the decisions,
-measurements and research since. An independent review (Fable, 2026-12-04)
-checked it against the benchmark, the research and the bridge's code; its
-findings are applied.*
+*The software track of [`LIVING_PICTURE.md`](LIVING_PICTURE.md), the
+build plan for the frame, which moved here from retraject on 2026-12-10.
+It began as retraject's `LIVING_PICTURE_SOFTWARE.md` (draft of 2026-12-03,
+commit b1ed0bf) and moved here as this repository's founding plan, updated
+with the decisions, measurements and research since. An independent review
+(Fable, 2026-12-04) checked it against the benchmark, the research and the
+bridge's code; its findings are applied.*
 
 **Status, 2026-12-05:** S0 is done. The record-rate test of S4a has its
 first results (§7), and HTTPS on the LAN is set up for the Mac (§6). S1's

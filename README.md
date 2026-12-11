@@ -6,10 +6,11 @@ and later rolls them back into view one by one. When it isn't drawing, all
 you see is the picture.
 
 This repository is its software: the picture engine, the service that runs
-the frame on a Raspberry Pi 1, and the app served by the frame. The
-hardware build plan lives in retraject's
-[`LIVING_PICTURE.md`](https://github.com/jkulcsar/retraject/blob/master/LIVING_PICTURE.md),
-where the project grew out of a 1997 robot trajectory planner.
+the frame on a Raspberry Pi 1, and the app served by the frame. It also
+holds the hardware build plan, [`LIVING_PICTURE.md`](LIVING_PICTURE.md),
+which moved here on 2026-12-10 from
+[retraject](https://github.com/jkulcsar/retraject), where the project grew
+out of a 1997 robot trajectory planner.
 
 **Status: S1, the engine and the studio, is under way:** the engine has
 the composer, order, captions, the motion planner with the budget and the
@@ -21,6 +22,7 @@ is [`PLAN.md`](PLAN.md).
 
 | Where | What |
 |---|---|
+| [`LIVING_PICTURE.md`](LIVING_PICTURE.md) | the build plan: the plotter kit, the paper roll, the enclosure, phases 0–7 with a test gate each, the GPIO and power plan, shopping by phase, risks, open decisions |
 | [`PLAN.md`](PLAN.md) | the software plan: a Rust engine shared by the browser (WebAssembly) and the Pi, the frame service, the app, imports of CAD files and photos, phases S0–S8, risks, open questions |
 | [`crates/engine/`](crates/engine/README.md) | the picture engine in Rust, the same bits natively and in WebAssembly, and its golden test |
 | [`crates/engine-wasm/`](crates/engine-wasm/src/lib.rs) | the engine's interface for the browser: plain exports, buffers in and out, resumable jobs |

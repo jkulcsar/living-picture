@@ -5,7 +5,8 @@ The software for a pen plotter in a picture frame, driven by a Raspberry Pi 1 B+
 **Read [`PLAN.md`](PLAN.md) first.** It holds the architecture (§2), the engine's
 rules (§3), the phases with their gates (§11), the decisions (§13) and the open
 questions (§14). Work follows the phases; don't build beyond the current one
-without asking.
+without asking. The hardware build plan, whose phases run alongside, is
+[`LIVING_PICTURE.md`](LIVING_PICTURE.md) (moved here from retraject on 2026-12-10).
 
 ## Commands
 
