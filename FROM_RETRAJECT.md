@@ -12,8 +12,8 @@ other. A change made here is not made there.
 | `src/planner/path.ts` | `src/planner/path.ts` | — |
 | `src/planner/path.test.ts` | `src/planner/path.test.ts` | the R6 robot-arm pipeline test removed (it needs the arm's kinematics, which a plotter doesn't) |
 | `src/hardware/protocol.ts`, `socket.ts`, `encode.ts`, their tests, `bridge.live.test.ts`, `README.md` | `src/hardware/` | — |
-| `pi/bridge/` | `pi/bridge/` | — |
-| `pi/wifi/` | `pi/wifi/` | — |
+| `pi/bridge/` | `pi/bridge/` | `bridge.py` logs how much motion is queued at each wave hand-over (`e9b0cc3`) |
+| `pi/wifi/` | `pi/wifi/` | `README.md` no longer names the home network (2026-12-11, in retraject too) |
 | `bench/runtime/protocol.py` | `pi/bridge/protocol.py` | — |
 | `app/src/golden/mulberry32.ts` | `rng` in `prototypes/generators/gen.js` | types added; the reference the engine's mulberry32 is tested against |
 | `app/src/golden/prototype/gen.js` | `prototypes/generators/gen.js`, as last changed in commit `56b210c30219fde42499d13d8f041c25b958b426` (2026-11-08; the same at `b1ed0bf`) | — (verbatim; its types are in `gen.d.ts` beside it). The reference the S1 gate's comparison runs: `app/src/golden/prototype.test.ts` draws each family with it and with the engine at the prototype's area and compares them at the micrometre. Only the tests import it |

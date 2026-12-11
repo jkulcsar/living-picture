@@ -18,9 +18,10 @@ bench tests. They are installed on both Pis, but the machines repo twin setup
 ## Not in these files
 
 The WiFi country is set with `raspi-config nonint do_wifi_country CH`. The
-"HOMENET" NetworkManager profile has no interface binding, uses
+home network's NetworkManager profile has no interface binding, uses
 `ipv4.dhcp-client-id mac` (so the address survives replugs) and
-`802-11-wireless.powersave 2`. The WiFi password must never be committed.
+`802-11-wireless.powersave 2`. Neither the network's name nor its password
+may be committed.
 
 ## Gotchas
 

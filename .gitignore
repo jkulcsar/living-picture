@@ -36,9 +36,30 @@ bench/runtime/dist/
 bench/runtime/out/
 # The record-rate runs keep their bridge logs: they are the evidence.
 !bench/runtime/results-rate/*/bridge.log
+# record_rate.sh deletes its 5 MB upload at the end of a run; an
+# interrupted run leaves it in the results folder.
+bench/runtime/results-rate/*/up5.bin
+# Every folder under pi/wifi/ is taken for a stress3.py run folder
+# (stress3/, or the outdir it is given): the runs name machines, addresses
+# and adapters. Keep sources out of subfolders there. The summary,
+# pi/wifi/results-<date>.txt, is kept.
+pi/wifi/*/
 
 # Test reports: they name machines and addresses. Findings go into READMEs.
 test-results/
 
 # The engine for the browser, built by scripts/build-wasm.sh.
 app/src/engine/engine.wasm
+
+# Secrets and certificates never go into git. The Mac's global excludes
+# cover only .env and .claude/settings.local.json, and a clone elsewhere
+# doesn't have them.
+.env
+.env.*
+*.pem
+*.key
+*.crt
+*.p12
+.claude/settings.local.json
+# lego run without --path keeps its account and certificates in ./.lego/.
+.lego/

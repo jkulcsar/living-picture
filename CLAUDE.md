@@ -70,7 +70,8 @@ bench/runtime/build.sh   # the runtime benchmark, Mac and Pi 1 builds
 - The 12 V motor supply goes off before a Pi shuts down.
 - Never stop processes by a name pattern that can also match
   `/opt/retraject-bridge/bridge.py`; track test processes by pid.
-- The WiFi password never appears in chat, logs or git.
+- The WiFi password never appears in chat, logs or git, and the network's
+  name stays out of git too.
 - The router is a MikroTik RB5009 (`ssh admin@192.168.10.1`), documented in
   the separate `machines` repository. Read-only commands are fine; changes
   need the user's OK.
