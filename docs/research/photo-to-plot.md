@@ -12,15 +12,9 @@ Source: the [V1 Engineering forum thread](https://forum.v1e.com/t/wall-mounted-p
 all 216 posts (January to November 2025), read through the forum's JSON
 API. Post numbers in brackets.
 
-- **Stoli is not in Norway.**
-  - He visited Grieg's house in Bergen "30+ years ago" (#76), works in
-    inches, and lives "out in the woods" (#144). His country is not
-    stated.
-  - The Norwegian in the thread is another member, turbinbjorn, from Tromsø
-    (#55), and the video's soundtrack is Grieg (#71).
 - **The machine:** a wood-framed wall plotter on 36″ roll paper, an 865 ×
-  920 mm print area, with a pen changer, running FluidNC. It has hung in a
-  coffee shop since March 2025, with about 1,200 h of motion (#212). Plot
+  920 mm print area, with a pen changer, running FluidNC. It has been in public
+  use since March 2025, with about 1,200 h of motion (#212). Plot
   history: [RevelSketch](https://revelsketch.rvlstk.us/revelsketch/plotHistory.jsp).
 - **The software:**
   - "For the photo conversions … [Drawbot_image_to_gcode_v2](https://github.com/Scott-Cooper/Drawbot_image_to_gcode_v2)".

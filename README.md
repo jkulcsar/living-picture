@@ -30,7 +30,7 @@ is [`PLAN.md`](PLAN.md).
 | [`crates/frame/`](crates/frame/src/main.rs) | the frame service on the Pi (a stub until S3) |
 | [`app/`](app/) | the app: Vite, Preact, the engine in a Web Worker; for now one page: Chladni figures from their parameters to the ink preview, and the engine check |
 | [`scripts/`](scripts/) | every test in one command, the WebAssembly build, the golden test on the Pi, the report endpoint |
-| [`docs/research/`](docs/research/) | the research behind it: CAD import, photo to plot, raster-to-line algorithms, GPU acceleration, where to host the domain for HTTPS |
+| [`docs/research/`](docs/research/) | the research behind it: CAD import, photo to plot, raster-to-line algorithms, GPU acceleration |
 | [`bench/runtime/`](bench/runtime/) | TypeScript on Node 22 against Rust on the Pi 1: the benchmark that picked Rust for the frame service |
 | [`bench/runtime/results-rate/`](bench/runtime/results-rate/README.md) | the record-rate test: the real bridge feeding two motors while the Pi serves the app |
 | [`bench/https-probe/`](bench/https-probe/README.md) | what the phone's browser can use over plain http and over HTTPS |

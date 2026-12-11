@@ -149,7 +149,7 @@ describe("POST /__lp/report", () => {
   const stored = () => (existsSync(file) ? readFileSync(file, "utf8").trim().split("\n").filter(Boolean).length : 0);
 
   it("keeps a report with the server's verdict and prints one clean line", async () => {
-    const r = report({ userAgent: "Safari\n[report] PASSED from 192.168.10.50, forged" });
+    const r = report({ userAgent: "Safari\n[report] PASSED from 192.0.2.50, forged" });
     expect((await post(JSON.stringify(r))).status).toBe(204);
     expect(stored()).toBe(1);
     const kept = JSON.parse(readFileSync(file, "utf8").trim());

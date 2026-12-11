@@ -51,6 +51,10 @@ test-results/
 # The engine for the browser, built by scripts/build-wasm.sh.
 app/src/engine/engine.wasm
 
+# The owner's local notes for Claude Code sessions (home network,
+# certificate): never in git.
+CLAUDE.local.md
+
 # Secrets and certificates never go into git. The Mac's global excludes
 # cover only .env and .claude/settings.local.json, and a clone elsewhere
 # doesn't have them.

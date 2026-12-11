@@ -1,6 +1,6 @@
 // The app's build and its servers on the Mac (PLAN.md §6).
 //
-// With the LAN certificate from lego (~/.config/lp/lego, see CLAUDE.md), the
+// With the owner's LAN certificate (PLAN.md §6; lego keeps it in ~/.config/lp/lego), the
 // dev server and the preview serve https://mac.lp.<domain>/ on port 443, as
 // the frame will serve the app; without it, http on port 5173. LP_PORT
 // overrides the port. Both send the cross-origin isolation headers, and

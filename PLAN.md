@@ -33,7 +33,6 @@ The research behind this plan:
 | [`docs/research/gpu-acceleration.md`](docs/research/gpu-acceleration.md) | Can the Mac's, the phone's or the Pi's GPU help? |
 | [`bench/runtime/record_rate.sh`](bench/runtime/results-rate/README.md) | Can the Pi 1 feed two motors at 1/8 microsteps while serving the app? Measured: only with the bridge at real-time priority |
 | [`bench/https-probe/`](bench/https-probe/README.md) | What does plain http cost on the phone, and what does HTTPS give back? Measured |
-| [`docs/research/domain-move.md`](docs/research/domain-move.md) | Where to host the domain for HTTPS on the LAN, with an automation API (notes in `domain-move-notes/`) |
 
 ## 1. What the software has to do
 
