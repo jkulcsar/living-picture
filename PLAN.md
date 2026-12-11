@@ -516,8 +516,8 @@ which reportedly blocks it. Your phone runs WebAssembly (probe,
 2026-12-04).
 
 The engine and the importers run in one Web Worker, with resumable jobs
-(§3) and previews every 30–50 ms. A "virtual plotter" draws the plan with
-its real timing, from retraject's chart and scene code.
+(§3) and previews every 30–50 ms. The digital twin (below) draws the plan
+with its real timing.
 The core app's files stay small; the importers' libraries and the ML
 helpers load only when used.
 
@@ -559,6 +559,29 @@ be published on GitHub Pages, as retraject is, to design pictures anywhere
 and export them as files. An https page on the internet could reach the
 Pi's API only through the browsers' new local-network permission, which
 is untested; until then those files are uploaded from the Pi's own app.
+
+**The digital twin** (to include; added 2026-12-11, details later). As
+retraject's pages show its robot, the app shows the frame: the plotter
+with its motors, axes, belts, carriage and pen lift. It previews what will
+be drawn in light grey, then draws it with full motion, the motors and the
+carriage moving at the plan's real timing, each line turning solid black
+as the pen draws it, with a light/dark-mode toggle. The preview matches
+the drawing exactly because the twin plays the plan and step records the
+Pi will play: the same engine on the same frozen paths under the frame's
+profile (§2, §5), not the ideal lines; without the Pi it plays the
+built-in default profile. It replaces the "virtual plotter" first
+planned and starts from retraject's scene and chart code (§10).
+
+**The story, on GitHub Pages** (to include; added 2026-12-11, details
+later). As retraject tells its 1997-to-2026 arc as an interactive article
+on its site (<https://jkulcsar.github.io/retraject/>), the Living Picture
+gets a story of its own, with figures computed live by the engine and the
+twin, published from this repository next to the studio. When it is
+built: GitHub Pages can't send the cross-origin isolation headers, which
+the engine check expects and threads would need (a service-worker shim
+can add them); the deploy needs the CI of S1 item 1; and a published
+build carries the Hershey font's acknowledgements
+(`crates/engine/src/caption/NOTICE.md`).
 
 **Later, on the same API:** the mobile app (S8). A first step costs
 nothing: the web app added to the phone's home screen.
@@ -717,7 +740,7 @@ Copied at retraject b1ed0bf; the details are in
 | `pi/bridge/` | the executor | copied; grows into version 2 |
 | `pi/wifi/` | the WiFi watchdog and network tests | copied |
 | `prototypes/generators/` | the generators, composer and ink preview | ported to Rust in S1, with tests against the prototype |
-| `src/charts.ts`, `src/scene/` | the virtual plotter, speed charts | as needed |
+| `src/charts.ts`, `src/scene/` | the digital twin (§6), speed charts | as needed |
 
 The TypeScript copies are deleted together in S4b, once the Rust encoder
 and player pass their gates: the encoder and its tests import the
@@ -874,12 +897,12 @@ sensor-stopped paper moves before the plotter arrives.
 2. The encoder's invariant tests, and the player tested end to end against
    `bridge.py --fake` on the Mac, including an underrun and a cut
    connection.
-3. The virtual plotter in the app.
+3. The digital twin in the app (§6).
 
 **Gate:**
 - A studio picture "drawn in the air" on the bench: motors X and Y stand in
-  for A and B, every step count matches the plan, and the virtual
-  plotter's trace matches the picture.
+  for A and B, every step count matches the plan, and the digital
+  twin's trace matches the picture.
 - The frame service is killed mid-run and an underrun is forced: the pen
   lifts, the drivers stay on, and the restarted service writes what
   happened to the journal. Resuming after homing works with a stand-in
@@ -1055,3 +1078,7 @@ a black-led sketch over sparse colour layers, unmixed from the photo.
     arm32v6-02 take over?
 23. Delete the benchmark copy `~/lp-bench` on the Pi after S4a's
     record-rate test, which uses it?
+24. The digital twin stands at S4b item 3, where the virtual plotter was:
+    should a first version, of the plan only, come earlier (S1)? And
+    which phase takes the story on GitHub Pages (§6)? It needs a public
+    build (CI, S1 item 1).
