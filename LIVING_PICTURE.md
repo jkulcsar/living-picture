@@ -57,13 +57,14 @@ behind the mat border; the Pi and drivers sit behind the backing board.
 | CoreXY | Rigid, both motors fixed, so only the light servo cable moves. PlotteRXY was chosen first as the only researched design with a priced parts list and a sizing rule |
 | Bought, not built: the LY Drawbot A3L kit (2026-11-23) | Building PlotteRXY from parts (rails cut to length, about 13 h of printing, dozens of small parts from several shops, a pen holder still to design) proved too much. The kit is the same principle with a manual and a pen lift, for EUR 198 against CHF 300–330 in parts. Its lighter 2020 frame is the price; the Phase 2 gate shows whether it matters |
 | The A3 size from the start | A 42 × 29.7 cm picture now, rather than a smaller one in the IKEA box first. The cost: the BESTÅ no longer fits, so the box is open again |
-| The kit's controller kept, but not used | Its GRBL firmware plans the motion itself; here the browser plans and the Pi only plays steps. Left intact, it draws a reference before the conversion and returns the machine to stock in minutes |
+| The kit's controller kept, but not used | Its GRBL firmware plans the motion itself; here the engine plans it, in the browser for the preview and on the Pi for the drawing, and the Pi plays the steps. Left intact, it draws a reference before the conversion and returns the machine to stock in minutes |
 | Gantry beam vertical when hanging, if the kit allows | The beam's weight rests on the bottom rail's wheels; the belts only hold the light pen carriage. Whether the kit hung landscape does this depends on which way its beam runs (§9) |
 | The kit's servo pen lift, with a spring if needed | Keeps the carriage light and frees M3 for the paper; a spring sets pen pressure in any orientation, while a pen pressed by its own weight only works flat |
 | Paper: catch-free spring supply roll, worm-geared take-up | The spring keeps tension and rewinds; the worm gear holds when unpowered, because a plain NEMA17 is back-driven by the spring |
 | Replay found by margin marks | Step counts alone drift (slip, humidity, a changing roll diameter); a pigment bar read by a TCRT5000 sensor gives a fixed reference |
 | One CNC shield carries all the drivers | It has four sockets (three used, one spare), one screw terminal for the motor supply and one shared enable line, which is what the GPIO plan uses (§6). The single-driver carrier boards first planned had sold out when the bench kit was ordered. The price: the drivers cannot be switched off one by one |
 | TMC2209 drivers in the frame | Every quiet build in the research uses Trinamic drivers; they plug into the same sockets on the shield in step/dir mode |
+| One engine, in Rust, in the browser and on the Pi (2026-12-03) | The generators, the composer and the motion planner are one Rust crate, compiled to WebAssembly for the browser's preview and natively for the Pi 1, so the preview is what the frame draws. On the Pi 1 the runtime benchmark measured Rust against TypeScript on Node 22 (a service answering 0.05 s after launch against 8.9 s, in 2.6 MB against 56 MB) and ran one crate both ways, so neither a Python port nor Node is needed; Node was removed from the Pi ([`PLAN.md`](PLAN.md) §2 and §13). A newer Pi inside the frame stays a fallback only |
 | Schedules stored on the Pi | Two commercial wall robots (Scribit, iBoardbot) stopped working when their makers' servers went down |
 | Pen rack that caps the pens | Pens dry out between drawings; HP's 1979 pen changer (US 4,135,245) both swapped and capped pens |
 | Own frame: box built on the plotter's aluminium frame, thin panels | The extrusion ring is already a frame of the right size; panels screw into its slots, saving a separate box and 2–3 kg |
@@ -470,7 +471,7 @@ planner → player.
   prototype uses 300 mm as a placeholder). The prototype showed it is
   needed: Bohmian trajectories crowd at the slits, and a harmonograph's
   fading centre gets heavy. Good fineliner pictures took 5–25 minutes.
-- **Planner and player** are unchanged; the engine only produces paths.
+- **Planner and player** take these paths as they take any others.
 
 **Families**, all drawn as lines: streamlines, contour lines, nodal lines
 and trajectories, which is what a pen draws best.
@@ -510,10 +511,12 @@ crosshatch where the veil folds. Three things follow for the build:
 drawn with a single-stroke Hershey font (fonts made for plotters):
 family, parameters, seed and date.
 
-**Code, and where it runs.** Generators are written in TypeScript as pure
-functions. The browser can preview exactly what the frame will draw,
-and the same code can later run headless. Where it runs headless is an
-open decision (§9).
+**Code, and where it runs.** The generators are part of the software's
+engine ([`PLAN.md`](PLAN.md) §3), one Rust crate that also holds the
+composer and the motion planner, compiled to WebAssembly for the browser
+and natively for the Pi 1 (§2). The browser previews exactly what the
+frame will draw, and the Pi runs the same code, so it can later generate
+a roll's series without a browser ([`PLAN.md`](PLAN.md) §4.1).
 
 ## 6. GPIO and power plan (draft)
 
@@ -617,13 +620,3 @@ breadboard (`HARDWARE.md` §8.2, rule 3).
   looks a little crisper but weighs about 1 kg more and can shatter.
 - **Lighting.** Edge LEDs make the drawing visible at night, but need
   hiding too.
-- **How the content engine runs on the Pi 1 without a browser (§5).**
-  The Pi 1 is the preferred host. The prototype generators take tens of
-  milliseconds each in a browser, so a couple of seconds on a Pi 1,
-  against 5–25 minutes of drawing. Two routes:
-  - Port the generators and the planner to Python. The maths modules
-    were written to be portable.
-  - Run the TypeScript code under Node.js, if a build for the Pi 1's
-    ARMv6 processor still runs.
-
-  A newer Pi inside the frame stays a fallback only.

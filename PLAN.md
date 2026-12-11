@@ -746,8 +746,9 @@ Pi 1's numbers decided Rust.
 1. The Cargo workspace (`engine`, `engine-wasm`, `frame` as a stub, `lp`),
    the app's skeleton (Vite, Preact, the Web Worker), and one command that
    runs every test: Rust, the golden test through WebAssembly, vitest and
-   the type check. CI once the repository is on GitHub. *(Done; `npm
-   test` also builds the app and runs the bridge's Python tests.)*
+   the type check. CI once the repository is on GitHub. *(Done, apart
+   from CI, which is still to do; `npm test` also builds the app and runs
+   the bridge's Python tests.)*
 2. Through `engine-wasm`, from the Web Worker: one call that passes buffers
    in and out, and one resumable job that is cancelled. *(Done: ABI 1, now 3,
    in `crates/engine-wasm/src/lib.rs`, the worker in `app/src/worker.ts`.)*
@@ -767,7 +768,9 @@ Pi 1's numbers decided Rust.
 6. Housekeeping: once the repository is on GitHub, retraject's
    `LIVING_PICTURE_SOFTWARE.md` becomes a pointer here, and
    `LIVING_PICTURE.md` §5 and §9 are updated (generators in Rust, the
-   engine on both sides).
+   engine on both sides). *(Done, 2026-12-11: retraject keeps the draft
+   at `b1ed0bf`; the decision is now a row of `LIVING_PICTURE.md` §2,
+   and §9 no longer lists it as open.)*
 
 **Gate:**
 - The golden test (the maths probe, the generator families, each
@@ -958,7 +961,7 @@ a black-led sketch over sparse colour layers, unmixed from the photo.
 
 **Made (2026-12-03):**
 1. A new repository, `living-picture`, with retraject's modules copied in.
-   It stays on the Mac until you choose GitHub, public or private.
+   On GitHub since 2026-12-11, private.
 2. Preact for the app's screens.
 3. Develop on arm32v6-01 until the kit arrives.
 4. Rust for the frame service, after the benchmark. Node was removed from
@@ -993,9 +996,10 @@ a black-led sketch over sparse colour layers, unmixed from the photo.
 ## 14. Questions for you
 
 **Before S1:**
-1. **Licence and visibility.** Public or private on GitHub, and under
-   which licence? Will the app, the frames or the drawings ever be shared
-   or sold? A GPL-3.0 project may port Cooper's code directly and may
+1. **Licence and visibility.** Visibility is answered (2026-12-11:
+   private on GitHub, §13). Under which licence? Will the app, the frames
+   or the drawings ever be shared or sold? A GPL-3.0 project may port
+   Cooper's code directly and may
    embed LibreDWG. Under any other licence the sketcher is written
    clean-room; DWG inside the app stays possible through acadrust
    (MPL-2.0) once it is proven on real files. Selling also bears on ODA

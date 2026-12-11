@@ -27,6 +27,7 @@ tests' reference.
 
 | Here | From retraject | Changed in the move |
 |---|---|---|
+| `PLAN.md` | `LIVING_PICTURE_SOFTWARE.md`, the draft of 2026-12-03 at commit `b1ed0bf`, where it stays; retraject keeps a pointer since 2026-12-11 | rewritten on 2026-12-04 as this repository's founding plan, with the decisions, measurements and research since (its header) |
 | `LIVING_PICTURE.md` | `LIVING_PICTURE.md`, moved on 2026-12-10 at commit `bf2ebfd`, where its history stays; retraject keeps a pointer | the links to `HARDWARE.md` and `MECHANICS.md`, which stay in retraject, go to its copy on GitHub; the software plan's link goes to `PLAN.md`; the kit's arrival on 2026-12-10 recorded. From here on it is changed only here |
 
 ## Ported, not copied
