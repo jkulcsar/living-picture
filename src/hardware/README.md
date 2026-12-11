@@ -8,8 +8,11 @@ interrupt pulsed the parallel port. Now the browser computes every step's
 time, and a Raspberry Pi 1's DMA engine pulses its GPIO pins. **The browser
 owns the math; the Pi owns the time.**
 
-The design and its reasons are in [`HARDWARE.md`](../../HARDWARE.md) §2–5;
-this document describes what was built and how a run goes.
+The design and its reasons are in retraject's
+[`HARDWARE.md`](https://github.com/jkulcsar/retraject/blob/b1ed0bf/HARDWARE.md) §2–5;
+this document describes what was built and how a run goes. It was copied
+from retraject ([`FROM_RETRAJECT.md`](../../FROM_RETRAJECT.md)), whose
+robot page, `robot.html` with `panel.ts`, drives the bench.
 
 ## 1. Where everything runs
 
@@ -40,7 +43,7 @@ this document describes what was built and how a run goes.
 | `robot.html` and this module | the browser | Plans the motion, turns it into step records, streams them to the Pi, checks the result. |
 | `retraject-bridge` | the bench Pi, a systemd service | WebSocket in, pigpio waves out. Installed in `/opt/retraject-bridge`, configured by `/etc/retraject-bridge.toml` (pins, port, buffers), started at boot after pigpiod. Source and install notes: [`pi/bridge/`](../../pi/bridge/README.md). |
 | `pigpiod` | the bench Pi, a systemd service | Owns the DMA engine and the GPIO registers. The bridge talks to it over its local socket. The DMA engine flips the pins on a hardware clock, which is why a Pi running Linux, which is not real-time, still places every step to the microsecond. |
-| CNC Shield V3 with DRV8825 drivers | the bench | Turns step and direction pulses into coil currents. Pin table: [`HARDWARE.md`](../../HARDWARE.md) §4.1. |
+| CNC Shield V3 with DRV8825 drivers | the bench | Turns step and direction pulses into coil currents. Pin table: [`HARDWARE.md`](https://github.com/jkulcsar/retraject/blob/b1ed0bf/HARDWARE.md) §4.1. |
 
 ## 2. The files
 

@@ -6,7 +6,7 @@ host = "0.0.0.0"      # listen on the LAN; use "127.0.0.1" for local tests only
 port = 8765
 
 [pins]
-# BCM GPIO numbers, one entry per axis (HARDWARE.md §4.1). All step and
+# BCM GPIO numbers, one entry per axis (retraject's HARDWARE.md §4.1). All step and
 # direction pins default to pull-down at power-on, so they stay low at boot.
 step = [17, 22, 24]
 dir = [27, 23, 25]

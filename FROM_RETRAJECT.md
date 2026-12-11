@@ -11,8 +11,8 @@ other. A change made here is not made there.
 | `src/stepper/tca.ts`, `tca.test.ts`, `README.md` | `src/stepper/` | — |
 | `src/planner/path.ts` | `src/planner/path.ts` | — |
 | `src/planner/path.test.ts` | `src/planner/path.test.ts` | the R6 robot-arm pipeline test removed (it needs the arm's kinematics, which a plotter doesn't) |
-| `src/hardware/protocol.ts`, `socket.ts`, `encode.ts`, their tests, `bridge.live.test.ts`, `README.md` | `src/hardware/` | — |
-| `pi/bridge/` | `pi/bridge/` | `bridge.py` logs how much motion is queued at each wave hand-over (`e9b0cc3`) |
+| `src/hardware/protocol.ts`, `socket.ts`, `encode.ts`, their tests, `bridge.live.test.ts`, `README.md` | `src/hardware/` | `README.md`: its links to `HARDWARE.md` go to retraject at `b1ed0bf`, and it says the robot page is there (2026-12-11) |
+| `pi/bridge/` | `pi/bridge/` | `bridge.py` logs how much motion is queued at each wave hand-over (`e9b0cc3`); `README.md` and `config.example.toml` point to retraject's `HARDWARE.md` at `b1ed0bf` (2026-12-11) |
 | `pi/wifi/` | `pi/wifi/` | `README.md` no longer names the home network (2026-12-11, in retraject too) |
 | `bench/runtime/protocol.py` | `pi/bridge/protocol.py` | — |
 | `app/src/golden/mulberry32.ts` | `rng` in `prototypes/generators/gen.js` | types added; the reference the engine's mulberry32 is tested against |

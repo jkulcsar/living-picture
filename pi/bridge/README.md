@@ -5,7 +5,7 @@ pulses. The host (the browser, or `send_move.py`) computes the time of
 every step; the bridge receives them over a WebSocket and replays them
 with pigpio's DMA waves, accurate to a few microseconds. No kinematics
 here: the host owns the math, the Pi owns the time. See `PROTOCOL.md`
-for the frames and `HARDWARE.md` §3–4 for the design.
+for the frames and retraject's [`HARDWARE.md`](https://github.com/jkulcsar/retraject/blob/b1ed0bf/HARDWARE.md) §3–4 for the design.
 
 | File | What it is |
 |---|---|
@@ -21,8 +21,8 @@ for the frames and `HARDWARE.md` §3–4 for the design.
 
 ## Install on a Pi
 
-Needs pigpio v79 built from source (done on both Pis by the machines
-repo's `baseline/setup-pi1-bench.sh`). Then, from a copy of this folder
+Needs pigpio v79 built from source (done on both Pis by the owner's
+private machines repository, `baseline/setup-pi1-bench.sh`). Then, from a copy of this folder
 on the Pi:
 
 ```sh
@@ -44,7 +44,7 @@ two services: `pigpiod` (listening on localhost only) and
    --seconds 2 --back`. Every axis line should say `MATCH`. The bridge
    log ends with the busiest wave's build share.
 3. **LED or multimeter** on GPIO 17 (pin 11): the same move blinks it.
-4. **One motor**, drivers wired per `HARDWARE.md` §4.1, Vref set:
+4. **One motor**, drivers wired per retraject's [`HARDWARE.md`](https://github.com/jkulcsar/retraject/blob/b1ed0bf/HARDWARE.md) §4.1, Vref set:
    repeat step 2 and watch the shaft go out and back to its paper pointer.
 
 `send_move.py --axes 0,1,2` moves all three together. Ctrl-C sends

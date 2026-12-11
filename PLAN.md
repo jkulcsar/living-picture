@@ -6,7 +6,8 @@ It began as retraject's `LIVING_PICTURE_SOFTWARE.md` (draft of 2026-12-03,
 commit b1ed0bf) and moved here as this repository's founding plan, updated
 with the decisions, measurements and research since. An independent review
 (Fable, 2026-12-04) checked it against the benchmark, the research and the
-bridge's code; its findings are applied.*
+bridge's code; its findings are applied. Written for the project's owner,
+who is the "you" in it.*
 
 **Status, 2026-12-05:** S0 is done. The record-rate test of S4a has its
 first results (§7), and HTTPS on the LAN is set up for the Mac (§6). S1's
@@ -723,7 +724,7 @@ and player pass their gates: the encoder and its tests import the
 planner's modules. `bench/runtime` stays as a frozen record, with its
 own copy of what it imports.
 
-Copied rather than shared: retraject is finished and public, and copying
+Copied rather than shared: retraject is finished, and copying
 means neither project has to stay compatible with the other.
 
 ## 11. Phases
@@ -960,7 +961,7 @@ a black-led sketch over sparse colour layers, unmixed from the photo.
 
 **Made (2026-12-03):**
 1. A new repository, `living-picture`, with retraject's modules copied in.
-   On GitHub since 2026-12-11, private.
+   On GitHub since 2026-12-11, public the same day.
 2. Preact for the app's screens.
 3. Develop on arm32v6-01 until the kit arrives.
 4. Rust for the frame service, after the benchmark. Node was removed from
@@ -995,11 +996,13 @@ a black-led sketch over sparse colour layers, unmixed from the photo.
 ## 14. Questions for you
 
 **Before S1:**
-1. **Licence and visibility.** Visibility is answered (2026-12-11:
-   private on GitHub, §13). Under which licence? Will the app, the frames
-   or the drawings ever be shared or sold? A GPL-3.0 project may port
-   Cooper's code directly and may
-   embed LibreDWG. Under any other licence the sketcher is written
+1. **Licence.** Visibility is answered (2026-12-11: public on GitHub,
+   §13). There is no licence yet, so others can read the code but not
+   reuse it. Under which licence? Will the app, the frames or the drawings
+   ever be shared or sold? A GPL-3.0 project may port Cooper's code
+   directly and may embed LibreDWG; in a public repository, one ported
+   line of it makes the repository GPL-3.0, so this is settled before the
+   sketcher is written. Under any other licence the sketcher is written
    clean-room; DWG inside the app stays possible through acadrust
    (MPL-2.0) once it is proven on real files. Selling also bears on ODA
    File Converter's non-commercial terms.

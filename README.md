@@ -5,6 +5,11 @@ draws a new picture every few hours, keeps every drawing on a paper roll,
 and later rolls them back into view one by one. When it isn't drawing, all
 you see is the picture.
 
+The frame isn't built yet. The plotter kit arrived on 2026-12-10; so far
+the software draws on screen and turns motors on a test bench. This is one
+person's project, worked on in the open; nothing is packaged for others
+yet.
+
 This repository is its software: the picture engine, the service that runs
 the frame on a Raspberry Pi 1, and the app served by the frame. It also
 holds the hardware build plan, [`LIVING_PICTURE.md`](LIVING_PICTURE.md),
@@ -38,14 +43,41 @@ is [`PLAN.md`](PLAN.md).
 | [`pi/bridge/`](pi/bridge/) | the Pi's real-time part: WebSocket in, pigpio step waves out |
 | [`pi/wifi/`](pi/wifi/) | the Pi's WiFi watchdog and network tests |
 
+You need Rust 1.100 or newer with the `wasm32-unknown-unknown` target,
+clippy and rustfmt; Node 24, which runs the TypeScript scripts directly;
+and Python 3 for the bridge's tests (its end-to-end tests also need
+Python 3.11 or newer and `websockets`, `pi/bridge/README.md`). Work in a full clone: the golden test
+compares `golden.json` across the history, so a shallow clone or a ZIP
+download fails it. The Pi build needs the `arm-unknown-linux-gnueabihf`
+target, `cargo-zigbuild` and zig.
+
 ```sh
 npm install
 npx playwright install webkit   # once: the browser for the WebKit run
 npm test               # every test: Rust, the golden test natively, in V8 and in WebKit, vitest, types, the build, the bridge
-npm run golden:pi      # the golden test on arm32v6-01 (cross-compiled, copied to ~/lp there)
+npm run golden:pi      # the golden test on a Raspberry Pi 1 over ssh: scripts/golden-pi.sh [host], default arm32v6-01, the bench Pi
 npm run golden:webkit  # the golden test and the Chladni smoke test in Playwright's WebKit (also part of npm test)
-npm run dev            # the app, with the LAN certificate at https://mac.lp.<domain>/
+npm run dev            # the app at http://localhost:5173/; with the owner's LAN certificate at https://mac.lp.<domain>/
 npm run serve          # the production build, the same way; /#golden runs the engine check, /#chladni draws and times Chladni's defaults
 ```
 
 Rust lives in `~/.cargo/bin`; the scripts put it on the PATH themselves.
+
+`<domain>` stands for a domain of the owner's that is kept out of this
+repository.
+
+## Licence
+
+None yet: you may read the code, but not reuse it. Which licence it gets
+is an open question ([`PLAN.md`](PLAN.md) §14, question 1), to be decided
+before the photo sketcher is written.
+
+## AI assistance
+
+This project is written with [Claude Code](https://claude.com/claude-code):
+the plans, the research, most of the code and the documentation are
+produced with Anthropic's Claude Opus 5.5, with reviews and cross-checks
+by Claude Fable, in this repository since December 2026 (the build plan
+began in retraject in November 2026). Direction, review and final
+decisions are human. Commits carry a `Co-Authored-By` line, and
+[`CLAUDE.md`](CLAUDE.md) holds the notes the sessions work from.
