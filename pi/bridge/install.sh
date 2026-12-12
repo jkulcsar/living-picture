@@ -1,9 +1,8 @@
 #!/bin/sh
 # Install this bridge on a Pi, under retraject's names for now. Run on the Pi, from this folder:
 #   sh install.sh
-# Needs pigpio v79 built from source first: retraject's pi/bridge/README.md,
-# "Install on a Pi", step 1 (https://github.com/jkulcsar/retraject/blob/master/pi/bridge/README.md#install-on-a-pi).
-# Not on the bench Pi, which runs retraject's own bridge: this would replace it (README.md).
+# Needs pigpio v79 built from source first: README.md, "Install on a Pi", step 1.
+# Not on arm32v6-01, which runs retraject's own bridge: this would replace it (README.md).
 set -eu
 HERE=$(cd "$(dirname "$0")" && pwd)
 USER_NAME=${SUDO_USER:-$(id -un)}

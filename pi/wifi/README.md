@@ -4,8 +4,9 @@ The Pi 1 B+ has no WiFi, so each twin uses a USB adapter: an Edimax EW-7811Un
 (RTL8188CUS, driver `rtl8192cu`). These files came out of the 2026-11-09
 bench tests and are installed on both Pis. A Pi's base setup doesn't add
 them: copy this folder to the Pi and run `sudo sh deploy.sh` there. The
-rest of a bench Pi's setup (the OS image, pigpio, the bridge) is in
-retraject's [`pi/bridge/README.md`](https://github.com/jkulcsar/retraject/blob/master/pi/bridge/README.md#install-on-a-pi).
+rest of a Pi's setup (the OS image, pigpio, the bridge) is in
+[`pi/bridge/README.md`](../bridge/README.md#install-on-a-pi); a Pi for
+retraject's bench takes its bridge from retraject.
 
 | File | What it does |
 |---|---|

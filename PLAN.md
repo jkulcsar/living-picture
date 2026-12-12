@@ -997,6 +997,7 @@ a black-led sketch over sparse colour layers, unmixed from the photo.
 | Risk | Retired by |
 |---|---|
 | The Pi 1 cannot play CoreXY at the planned speeds, even pen down | S4a's record-rate test, first; 1/8 microsteps; waves built in Rust or C; slower travel; a newer Pi |
+| pigpio stops building: it is no longer maintained (last release v79), is not in Raspberry Pi OS Trixie's archive, and does not support the Pi 5 | v79 builds from source on arm32v6-01 and passed its self-test there (2026-11-08; the steps are in `pi/bridge/README.md`). If that ends, a Raspberry Pi Pico plays the steps instead (retraject's [`HARDWARE.md`](https://github.com/jkulcsar/retraject/blob/master/HARDWARE.md) §4.2). "A newer Pi" as a fallback means one that pigpio supports, so not a Pi 5 |
 | A run fails mid-drawing (underrun, service crash, lost connection) and the carriage drops | bridge version 2 holds the drivers and lifts the pen; the player re-homes and resumes; "needs attention" after three failures; the S4a and S4b gates |
 | Photo drawings look worse on paper than on screen | the first ink on paper after S2, with the kit as delivered; a preview fitted from scans |
 | Photo darks stay grey under the ink cap | a broader pen for the darks, the ballpoint if its cap allows, or accepting softer greys (question 5) |

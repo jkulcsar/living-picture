@@ -23,14 +23,52 @@ for the frames and retraject's [`HARDWARE.md`](https://github.com/jkulcsar/retra
 
 ## Install on a Pi
 
-**Not on the bench Pi**, which runs retraject's own bridge: this
-folder's `install.sh` still writes retraject's names
-(`/opt/retraject-bridge`, the `retraject-bridge` service) and would
-replace it.
+The Pi runs Raspberry Pi OS Lite 32-bit (Trixie), with SSH on and a user
+who may use `sudo`. A Pi 1 needs a 32-bit image: the 64-bit ones need
+ARMv8. The bridge needs pigpio, which is no longer in Trixie's archive,
+so it is built from source: v79, its last release.
 
-Needs pigpio v79 built from source: the steps are in retraject's
-[`pi/bridge/README.md`](https://github.com/jkulcsar/retraject/blob/master/pi/bridge/README.md#install-on-a-pi),
-"Install on a Pi", step 1. Then, from a copy of this folder on the Pi:
+**1. pigpio, once per Pi.** On the Pi, in the home folder:
+
+```sh
+sudo apt-get update
+sudo apt-get install -y build-essential python3-setuptools
+wget https://github.com/joan2937/pigpio/archive/refs/tags/v79.tar.gz
+tar xf v79.tar.gz
+cd pigpio-79
+make
+sudo make install
+sudo ldconfig
+```
+
+- `make install` puts pigpio's C library and the `pigpiod` daemon in
+  `/usr/local`, and its Python module, which the bridge imports, into the
+  system Python. The Python step needs `python3-setuptools`, and it
+  prints an `EasyInstallDeprecationWarning` from pigpio's old `setup.py`,
+  which is harmless. Check it with `python3 -c "import pigpio"`; if that
+  fails, install `python3-setuptools` and run `sudo make install` again.
+- The self-test, `sudo ./x_pigpio` in `pigpio-79`, drives GPIO 25
+  (header pin 22), which must be unconnected. In the frame that pin is
+  M3's DIR line ([`LIVING_PICTURE.md`](../../LIVING_PICTURE.md#61-pins)
+  §6.1), so run it before the shield is wired to the Pi. Run it before
+  step 2 starts pigpiod, too: only one program can use pigpio's library
+  at a time. Every group should pass; group 5 tests the waves the bridge
+  uses. On arm32v6-01 every group passed (2026-11-08), and pigpio
+  reported its limits: 12,000 pulses per wave and 25,016 DMA control
+  blocks. The bridge's 3,600 pulses per wave stay well inside half of
+  those blocks, as two waves are queued at a time.
+- Don't start `pigpiod` by hand. Step 2 runs it as a systemd service,
+  from this folder's `pigpiod.service`: `/usr/local/bin/pigpiod -l`,
+  listening on localhost only.
+
+**2. The bridge. Not on the project's own two Pis for now:** this
+folder's `install.sh` still writes retraject's names
+(`/opt/retraject-bridge`, the `retraject-bridge` service). arm32v6-01
+runs retraject's own bridge, which it would replace, and arm32v6-02 is to
+become retraject's bench, with the bridge installed from
+[retraject](https://github.com/jkulcsar/retraject/blob/master/pi/bridge/README.md#install-on-a-pi)
+(`PLAN.md` §14, question 22). On any other Pi, from a copy of this
+folder:
 
 ```sh
 sh install.sh
@@ -51,7 +89,8 @@ two services: `pigpiod` (listening on localhost only) and
    --seconds 2 --back`. Every axis line should say `MATCH`. The bridge
    log ends with the busiest wave's build share.
 3. **LED or multimeter** on GPIO 17 (pin 11): the same move blinks it.
-4. **One motor**, drivers wired per retraject's [`HARDWARE.md`](https://github.com/jkulcsar/retraject/blob/master/HARDWARE.md) §4.1, Vref set:
+4. **One motor**, drivers wired and their current set per
+   [`LIVING_PICTURE.md`](../../LIVING_PICTURE.md#6-gpio-and-power-plan-draft) §6:
    repeat step 2 and watch the shaft go out and back to its paper pointer.
 
 `send_move.py --axes 0,1,2` moves all three together. Ctrl-C sends
