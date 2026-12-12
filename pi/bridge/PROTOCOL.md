@@ -8,6 +8,12 @@ and decoder.
 The host computes the time of every step. The bridge only replays them
 with pigpio's DMA timing. It never sees millimetres, speeds or kinematics.
 
+**Version 1 is frozen.** It belongs to
+[retraject](https://github.com/jkulcsar/retraject/blob/master/pi/bridge/PROTOCOL.md),
+where this file came from, and nothing about it changes here. Version 2
+(`PLAN.md` §7) is added beside it: a host that never sends version 2's
+frame still gets version 1 exactly as described below (`PLAN.md` §10).
+
 ## Frames
 
 | Type | Name | Direction | Layout after the type byte |
