@@ -43,7 +43,7 @@ aluminium frame, whose design is kept in Phase 5.
 | Mechanism | LY Drawbot CoreXY "Normal Version A3L": a kit of 2020 aluminium profile with V-wheels, two fixed motors and a servo pen lift. Fallback: build [PlotteRXY](https://github.com/jamescarruthers/PlotteRXY) ([`plotterxy-mechanics.md`](docs/research/plotterxy-mechanics.md)) |
 | Picture | up to 42 × 29.7 cm landscape, the kit's drawing area, on a 42 cm paper roll |
 | Box | open (§9): a bought box, or a frame of its own built on the plotter's aluminium frame, about 66 × 54 × 15 cm and 7–8 kg (estimates). The plotter alone is 63 × 51 × 12 cm |
-| Drive | the bench Pi (§2 of `HARDWARE.md`), pigpio waveforms, 3 stepper drivers on one CNC shield |
+| Drive | the bench Pi (§2 of retraject's [`HARDWARE.md`](https://github.com/jkulcsar/retraject/blob/master/HARDWARE.md)), pigpio waveforms, 3 stepper drivers on one CNC shield |
 | Motors | M1, M2: CoreXY, the kit's two steppers. M3: paper take-up. Pen lift: the kit's servo |
 | Colours | one pen first, a capped pen rack with 4–6 colours later |
 | Operation | schedules stored on the Pi and played on a timer; no cloud, no browser at run time |
@@ -92,7 +92,9 @@ NEMA17 with a worm gearbox (around 1:20–1:50), bought in Phase 1.
 - One change at a time, verified before the next. Results go into this
   file's phase sections as they happen.
 - Printed parts are batched per phase, since the printer is borrowed.
-- Bench safety rules in `HARDWARE.md` §8.2 apply throughout.
+- Bench safety rules in retraject's
+  [`HARDWARE.md`](https://github.com/jkulcsar/retraject/blob/master/HARDWARE.md)
+  §8.2 apply throughout.
 
 ## 4. Phases
 
@@ -100,8 +102,9 @@ Weekend counts are rough; nothing here is on a clock.
 
 ### Phase 0: the bench works (2–3 weekends)
 
-`HARDWARE.md` phases 1 and 2. This is the software foundation everything
-else stands on.
+Phases 1 and 2 of retraject's
+[`HARDWARE.md`](https://github.com/jkulcsar/retraject/blob/master/HARDWARE.md).
+This is the software foundation everything else stands on.
 
 1. **Done 2026-11-30 to 12-03:** the kit (`HARDWARE.md` §8.1) arrived;
    the shield checks passed, Vref is set on all three drivers, and all
@@ -119,13 +122,16 @@ else stands on.
    [`src/hardware/`](src/hardware/): `protocol.ts` (the frames, checked
    byte for byte against `protocol.py`), `encode.ts` (a plan to the
    record stream, rest-to-rest paths through the 1997 quantizer),
-   `socket.ts` (the credit loop, e-stop) and `panel.ts`, the robot page's
-   "Bench" folder. A live test drove the real Pi from Node: a taught
-   three-joint path, every step count matching.
+   `socket.ts` (the credit loop, e-stop) and
+   [`panel.ts`](https://github.com/jkulcsar/retraject/blob/master/src/hardware/panel.ts),
+   the robot page's "4 · Bench — real motors" folder, which stays in
+   retraject with the page. A live test drove the real Pi from Node: a
+   taught three-joint path, every step count matching.
 5. **Done 2026-12-03:** first move on one axis, `send_move.py`'s quintic
    profile; smooth at 1/16 microsteps, back on its mark.
-6. **Wired:** the second and third axes. Left: run a taught path from the
-   robot page on all three motors with the 12 V in.
+6. **Done:** the second and third axes are wired, and the robot page
+   has run taught paths on all three motors with the 12 V in, several
+   times, by 2026-12-12 (reported by the owner).
 
 **Gate, passed 2026-12-03:** ten runs on all three axes, every per-axis
 step count matching the plan, and every shaft back at its paper
@@ -225,8 +231,10 @@ it can start as soon as the parcel is collected.
      worse, the cause is the new drive, not the mechanics.
 5. **Convert**, leaving the kit's controller as it is:
    - the two motors to the shield's X and Y sockets, after the checks of
-     `HARDWARE.md` §8.2: coil pairs measured, Vref set for the motors'
-     rated current with no motor connected;
+     retraject's
+     [`HARDWARE.md`](https://github.com/jkulcsar/retraject/blob/master/HARDWARE.md)
+     §8.2: coil pairs measured, Vref set for the motors' rated current
+     with no motor connected;
    - the servo's signal to GPIO 12, its 5 V from a 12 → 5 V buck module,
      its ground tied to the Pi's;
    - the kit's 12 V / 2 A adapter may replace the bench's 1.5 A supply
@@ -543,7 +551,9 @@ two 3V3 pins, so the breadboard from the bench kit shares 3V3 and GND
 among the shield and the sensors.
 
 The shield's logic pin (labelled 5V) is fed from the Pi's 3V3 as well
-(`HARDWARE.md` §8.2). The shield has its own 10 kΩ pull-up on enable
+(retraject's
+[`HARDWARE.md`](https://github.com/jkulcsar/retraject/blob/master/HARDWARE.md)
+§8.2). The shield has its own 10 kΩ pull-up on enable
 (measured on 2026-11-30, `HARDWARE.md` §8.1), so no extra resistor is
 needed. All drivers switch on and off
 together, the paper motor included.
@@ -564,7 +574,7 @@ breadboard (`HARDWARE.md` §8.2, rule 3).
 
 | Phase | Item | Approx. |
 |---|---|---|
-| 0 | bench kit for three axes (`HARDWARE.md` §8.1), ordered 2026-11-14 | CHF 103.70 |
+| 0 | bench kit for three axes (retraject's [`HARDWARE.md`](https://github.com/jkulcsar/retraject/blob/master/HARDWARE.md) §8.1), ordered 2026-11-14 | CHF 103.70 |
 | 1A | 2–3 candidate fineliners, a Uni PowerTank pressurised ballpoint, silicone or foam for caps | CHF 25 |
 | 1B | catch-free spring roller (or a blind to strip) | CHF 30–40 |
 | 1B | 42 cm paper roll (e.g. HP Q1446A, 90 g, 45.7 m); the first drawings use sheets cut from it | to price |

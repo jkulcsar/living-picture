@@ -13,7 +13,7 @@ other. A change made here is not made there.
 | `src/planner/path.test.ts` | `src/planner/path.test.ts` | the R6 robot-arm pipeline test removed (it needs the arm's kinematics, which a plotter doesn't) |
 | `src/hardware/protocol.ts`, `socket.ts`, `encode.ts`, their tests, `bridge.live.test.ts`, `README.md` | `src/hardware/` | `README.md`: its links to `HARDWARE.md` go to retraject at `b1ed0bf`, and it says the robot page is there (2026-12-11) |
 | `pi/bridge/` | `pi/bridge/` | `bridge.py` logs how much motion is queued at each wave hand-over (`e9b0cc3`); `README.md` and `config.example.toml` point to retraject's `HARDWARE.md` at `b1ed0bf` (2026-12-11) |
-| `pi/wifi/` | `pi/wifi/` | `README.md` no longer names the home network (2026-12-11, in retraject too) |
+| `pi/wifi/` | `pi/wifi/`; retraject removed its own on 2026-12-12, so this is now the only copy | `README.md` no longer names the home network (2026-12-11, in retraject too) |
 | `bench/runtime/protocol.py` | `pi/bridge/protocol.py` | — |
 | `app/src/golden/mulberry32.ts` | `rng` in `prototypes/generators/gen.js` (the prototype, which has since moved here, below) | types added; the reference the engine's mulberry32 is tested against |
 
@@ -21,8 +21,8 @@ other. A change made here is not made there.
 
 | Here | From retraject | Changed in the move |
 |---|---|---|
-| `PLAN.md` | `LIVING_PICTURE_SOFTWARE.md`, the draft of 2026-12-03 at commit `b1ed0bf`, where it stays; retraject keeps a pointer since 2026-12-11 | rewritten on 2026-12-04 as this repository's founding plan, with the decisions, measurements and research since (its header) |
-| `LIVING_PICTURE.md` | `LIVING_PICTURE.md`, moved on 2026-12-10 at commit `bf2ebfd`, where its history stays; retraject keeps a pointer | the links to `HARDWARE.md`, which stays in retraject, go to its copy on GitHub (those to `MECHANICS.md` did too, until it moved here on 2026-12-12); the software plan's link goes to `PLAN.md`; the kit's arrival on 2026-12-10 recorded. From here on it is changed only here |
+| `PLAN.md` | `LIVING_PICTURE_SOFTWARE.md`, the draft of 2026-12-03 at commit `b1ed0bf`, where it stays; retraject kept a pointer file from 2026-12-11 to 2026-12-12, and since then its README's section on the Living Picture links here | rewritten on 2026-12-04 as this repository's founding plan, with the decisions, measurements and research since (its header) |
+| `LIVING_PICTURE.md` | `LIVING_PICTURE.md`, moved on 2026-12-10 at commit `bf2ebfd`, where its history stays; retraject kept a pointer file until 2026-12-12, and since then its README links here | the links to `HARDWARE.md`, which stays in retraject, go to its copy on GitHub (those to `MECHANICS.md` did too, until it moved here on 2026-12-12); the software plan's link goes to `PLAN.md`; the kit's arrival on 2026-12-10 recorded. From here on it is changed only here |
 | `prototypes/generators/` | `prototypes/generators/`, the picture-generator prototype, moved on 2026-12-12 at commit `915508a`, where its history stays (`gen.js` last changed in `56b210c`, 2026-11-08) | the `.js` and `.mjs` files and `page.html` unchanged, byte for byte: a frozen reference, ported to Rust in S1 (`PLAN.md` §4.1) and never bundled into the app. `README.md` rewritten for its new home; `.gitignore` also keeps PNGs out. `gen.d.ts`, the types the tests use, moved in from `app/src/golden/prototype/`, and the verbatim copy of `gen.js` there (since 2026-12-05) is gone: `app/src/golden/prototype.test.ts` now runs this folder's `gen.js` |
 | `docs/research/plotterxy-mechanics.md` | `MECHANICS.md`, the parts list for building the PlotteRXY mechanics, the fallback since the kit was ordered; moved on 2026-12-12 at commit `915508a`, where its history stays (last changed in `f913907`, 2026-12-03) | a note on the move at its head, and its link to `LIVING_PICTURE.md` made relative to its new folder; otherwise unchanged. Kept with the research, as `CLAUDE.md` asks |
 

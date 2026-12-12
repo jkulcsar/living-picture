@@ -677,7 +677,7 @@ Note that vpype's squiggles filter depends on pnoise, which is LGPL-2.1.
 117. Mullen 1985: https://pmc.ncbi.nlm.nih.gov/articles/PMC1193381
 118. NPRportrait 1.0: https://arxiv.org/abs/2009.00633v1
 119. NPRgeneral benchmark: https://gigl.scs.carleton.ca/benchmark.html
-120. Project files, as they were during the research: retraject's `LIVING_PICTURE.md` (the budget, 0.24 s per lift, the 45 mm and 300 mm caps), retraject's `LIVING_PICTURE_SOFTWARE.md`, the software plan's draft, now [`PLAN.md`](../../PLAN.md) (`POST /api/pictures`; the app served over plain http; 50 mm/s at 200 mm/s²), and retraject's `prototypes/generators/ink.js`
+120. Project files, as they were during the research, in retraject at commit `b1ed0bf`: retraject's [`LIVING_PICTURE.md`](https://github.com/jkulcsar/retraject/blob/b1ed0bf/LIVING_PICTURE.md) (the budget, 0.24 s per lift, the 45 mm and 300 mm caps), retraject's [`LIVING_PICTURE_SOFTWARE.md`](https://github.com/jkulcsar/retraject/blob/b1ed0bf/LIVING_PICTURE_SOFTWARE.md), the software plan's draft, now [`PLAN.md`](../../PLAN.md) (`POST /api/pictures`; the app served over plain http; 50 mm/s at 200 mm/s²), and retraject's [`prototypes/generators/ink.js`](https://github.com/jkulcsar/retraject/blob/b1ed0bf/prototypes/generators/ink.js), which has since moved to this repository's [`prototypes/generators/`](../../prototypes/generators/README.md) unchanged
 
 ### Section 6
 121. Depictor: https://github.com/Iqwertz/Depictor

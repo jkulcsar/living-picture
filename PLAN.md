@@ -2,12 +2,13 @@
 
 *The software track of [`LIVING_PICTURE.md`](LIVING_PICTURE.md), the
 build plan for the frame, which moved here from retraject on 2026-12-10.
-It began as retraject's `LIVING_PICTURE_SOFTWARE.md` (draft of 2026-12-03,
-commit b1ed0bf) and moved here as this repository's founding plan, updated
-with the decisions, measurements and research since. An independent review
-(Fable, 2026-12-04) checked it against the benchmark, the research and the
-bridge's code; its findings are applied. Written for the project's owner,
-who is the "you" in it.*
+It began as retraject's
+[`LIVING_PICTURE_SOFTWARE.md`](https://github.com/jkulcsar/retraject/blob/b1ed0bf/LIVING_PICTURE_SOFTWARE.md)
+(draft of 2026-12-03, commit b1ed0bf) and moved here as this
+repository's founding plan, updated with the decisions, measurements and
+research since. An independent review (Fable, 2026-12-04) checked it
+against the benchmark, the research and the bridge's code; its findings
+are applied. Written for the project's owner, who is the "you" in it.*
 
 **Status, 2026-12-05:** S0 is done. The record-rate test of S4a has its
 first results (§7), and HTTPS on the LAN is set up for the Mac (§6). S1's
@@ -740,7 +741,7 @@ Copied at retraject b1ed0bf; the details are in
 | `src/trajectory/`, `src/stepper/`, `src/planner/path.ts` | speed profiles, step times | copied with their tests. The trapezoidal law's tests give golden values for rest-to-rest moves (pen-up travel). The look-ahead part has no reference in retraject: its twin is `bench/runtime/ts/plan.ts`, and its first golden values are the benchmark's plan checksums (total time 2515.9219015445515 s, sum of peak speeds 2640290.0209188787) |
 | `src/hardware/` | records, the encoder's merge, the bridge protocol | copied with their tests: the test vectors for the Rust encoder and protocol |
 | `pi/bridge/` | the executor | copied; grows into version 2 |
-| `pi/wifi/` | the WiFi watchdog and network tests | copied |
+| `pi/wifi/` | the WiFi watchdog and network tests | copied; since 2026-12-12 the only copy, as retraject removed its own |
 | `prototypes/generators/` | the generators, composer and ink preview | ported to Rust in S1, with tests against the prototype. The prototype itself moved here on 2026-12-12 and is kept unchanged as the tests' reference |
 | `src/charts.ts`, `src/scene/` | the digital twin (§6), speed charts | as needed |
 
@@ -795,7 +796,11 @@ Pi 1's numbers decided Rust.
    `LIVING_PICTURE.md` §5 and §9 are updated (generators in Rust, the
    engine on both sides). *(Done, 2026-12-11: retraject keeps the draft
    at `b1ed0bf`; the decision is now a row of `LIVING_PICTURE.md` §2,
-   and §9 no longer lists it as open.)*
+   and §9 no longer lists it as open. On 2026-12-12 retraject handed
+   over the rest: the generator prototype and `MECHANICS.md` moved here
+   (`prototypes/generators/`, `docs/research/plotterxy-mechanics.md`),
+   its two pointer files and its `pi/wifi/` went, and a section of its
+   README links here instead.)*
 
 **Gate:**
 - The golden test (the maths probe, the generator families, each
