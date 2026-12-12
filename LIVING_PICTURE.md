@@ -10,9 +10,11 @@ The trajectory mathematics of 1997, leaving a trace on the wall.*
 
 *Moved here from [retraject](https://github.com/jkulcsar/retraject) on
 2026-12-10; its history until then is there, up to commit `bf2ebfd`.
-`HARDWARE.md` (the electronics bench) and `MECHANICS.md` (the self-built
-fallback) stay in retraject, and the links to them go to its copy on
-GitHub. `pi/bridge/` and `src/hardware/` are this repository's copies
+`HARDWARE.md` (the electronics bench) stays in retraject, and the links
+to it go to its copy on GitHub. `MECHANICS.md` (the self-built fallback)
+followed on 2026-12-12, as
+[`docs/research/plotterxy-mechanics.md`](docs/research/plotterxy-mechanics.md).
+`pi/bridge/` and `src/hardware/` are this repository's copies
 ([`FROM_RETRAJECT.md`](FROM_RETRAJECT.md)).*
 
 This is a slow build: many weekends, one phase at a time. Every phase
@@ -28,7 +30,7 @@ kit, ordered on 2026-11-23 and arrived on 2026-12-10: an A3 pen
 plotter of aluminium profile with a servo pen lift. It replaces the
 self-built [PlotteRXY](https://github.com/jamescarruthers/PlotteRXY)
 first planned; that parts list stays in
-[`MECHANICS.md`](https://github.com/jkulcsar/retraject/blob/master/MECHANICS.md)
+[`docs/research/plotterxy-mechanics.md`](docs/research/plotterxy-mechanics.md)
 as the fallback. The kit draws a 42 × 29.7 cm picture from the start.
 It no longer fits the IKEA BESTÅ box first chosen, so the box is open
 again (§9): a bought one, or a frame of its own built on the plotter's
@@ -38,7 +40,7 @@ aluminium frame, whose design is kept in Phase 5.
 
 | | |
 |---|---|
-| Mechanism | LY Drawbot CoreXY "Normal Version A3L": a kit of 2020 aluminium profile with V-wheels, two fixed motors and a servo pen lift. Fallback: build [PlotteRXY](https://github.com/jamescarruthers/PlotteRXY) ([`MECHANICS.md`](https://github.com/jkulcsar/retraject/blob/master/MECHANICS.md)) |
+| Mechanism | LY Drawbot CoreXY "Normal Version A3L": a kit of 2020 aluminium profile with V-wheels, two fixed motors and a servo pen lift. Fallback: build [PlotteRXY](https://github.com/jamescarruthers/PlotteRXY) ([`plotterxy-mechanics.md`](docs/research/plotterxy-mechanics.md)) |
 | Picture | up to 42 × 29.7 cm landscape, the kit's drawing area, on a 42 cm paper roll |
 | Box | open (§9): a bought box, or a frame of its own built on the plotter's aluminium frame, about 66 × 54 × 15 cm and 7–8 kg (estimates). The plotter alone is 63 × 51 × 12 cm |
 | Drive | the bench Pi (§2 of `HARDWARE.md`), pigpio waveforms, 3 stepper drivers on one CNC shield |
@@ -591,7 +593,7 @@ breadboard (`HARDWARE.md` §8.2, rule 3).
 | Paper roll drifts or curls | 1B paper rig |
 | Too loud for a living room | 1C noise baseline, checked again at the Phase 5 gate |
 | The kit arrives incomplete or faulty | drawing as delivered (Phase 2, step 4), before anything is converted |
-| The kit's lighter 2020 frame is too flexible | the reference square (Phase 2, step 4) and the Phase 2 gate; the fallback is PlotteRXY (`MECHANICS.md`) |
+| The kit's lighter 2020 frame is too flexible | the reference square (Phase 2, step 4) and the Phase 2 gate; the fallback is PlotteRXY ([`plotterxy-mechanics.md`](docs/research/plotterxy-mechanics.md)) |
 | Gravity: carriage creeps, pen pressure changes | Phase 3 gate |
 | Replay lands off target | Phase 4 gate |
 | Pen changer misses or drops pens | Phase 6 gate |

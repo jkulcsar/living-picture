@@ -36,7 +36,7 @@ is [`PLAN.md`](PLAN.md).
 | [`app/`](app/) | the app: Vite, Preact, the engine in a Web Worker; for now one page: Chladni figures from their parameters to the ink preview, and the engine check |
 | [`scripts/`](scripts/) | every test in one command, the WebAssembly build, the golden test on the Pi, the report endpoint |
 | [`prototypes/generators/`](prototypes/generators/README.md) | the picture-generator prototype in plain JavaScript, moved here from retraject: the reference the engine's generators are tested against |
-| [`docs/research/`](docs/research/) | the research behind it: CAD import, photo to plot, raster-to-line algorithms, GPU acceleration |
+| [`docs/research/`](docs/research/) | the research behind it: CAD import, photo to plot, raster-to-line algorithms, GPU acceleration, and the parts for building the plotter's mechanics ([PlotteRXY](docs/research/plotterxy-mechanics.md)), the fallback to the bought kit |
 | [`bench/runtime/`](bench/runtime/) | TypeScript on Node 22 against Rust on the Pi 1: the benchmark that picked Rust for the frame service |
 | [`bench/runtime/results-rate/`](bench/runtime/results-rate/README.md) | the record-rate test: the real bridge feeding two motors while the Pi serves the app |
 | [`bench/https-probe/`](bench/https-probe/README.md) | what the phone's browser can use over plain http and over HTTPS |
