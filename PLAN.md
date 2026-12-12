@@ -944,6 +944,76 @@ sensor-stopped paper moves before the plotter arrives.
   happened to the journal. Resuming after homing works with a stand-in
   sensor on the bench.
 
+### When the Pis swap roles
+
+arm32v6-01, the shield and its drivers go into the frame, and retraject's
+bench moves to arm32v6-02 (question 22). It has to be done before step 5
+of hardware Phase 2 (`LIVING_PICTURE.md`). Step 1 below comes before
+retraject's order, and steps 2 and 3 any time before the swap. The Pis
+change only once the new shield and drivers are in and you say go.
+Retraject's half is in its
+[`HARDWARE.md`](https://github.com/jkulcsar/retraject/blob/master/HARDWARE.md#83-moving-the-bench-to-the-second-pi)
+§8.3.
+
+**Before the swap:**
+
+1. [ ] Settle who keeps what exists only once: the 12 V / 1.5 A supply,
+   the jack adapter and the jumper wires. Proposed: the supply and its
+   adapter stay with retraject; the frame uses the kit's 12 V / 2 A
+   adapter, with a jack adapter that fits its plug; whoever is short of
+   jumper wires buys a second set. The frame's shield also needs three
+   more microstep caps: it has one per driver, and 1/8 steps take two.
+2. [ ] Run the tests that need a turning motor while the bench's motors
+   are still here: hardware Phase 1C's noise baseline, and the gates of
+   S4a and S4b. What isn't done by then runs on the kit's two motors
+   instead. Step counts alone can be checked with the 12 V off.
+3. [ ] Give this repository's bridge its own names: the service
+   `lp-bridge`, the folder `/opt/lp-bridge`, the settings
+   `/etc/lp-bridge.toml`. They are in `pi/bridge/` (`install.sh`, the
+   unit file, `config.example.toml`, `bridge.py`, `README.md`). Make
+   127.0.0.1 the default host in `config.example.toml` and in
+   `bridge.py`: it is the whole LAN now, and `install.sh` starts the
+   service at once. `bench/runtime/record_rate.sh` uses the installed
+   settings file and asks for the old service; let it copy
+   `config.example.toml` along and use that. `install.sh` must refuse to
+   run on a Pi where `retraject-bridge` is still enabled: each bridge
+   takes over the same pins and clears the other's waves when it starts.
+   If the Rust bridge has passed S4a by then, it gets these names and the
+   Python one is never installed.
+
+**On arm32v6-01, after steps 1 to 6 of retraject's half,** so its demo
+always has a bench that works:
+
+4. [ ] With the 12 V off, retire retraject's bridge:
+   `sudo systemctl disable --now retraject-bridge`. Then delete its unit
+   file in `/etc/systemd/system/`, `/opt/retraject-bridge`,
+   `/etc/retraject-bridge.toml` and the copy of its source in the home
+   folder, and run `sudo systemctl daemon-reload`. `pigpiod` stays: this
+   repository's bridge uses it too.
+5. [ ] Install this repository's bridge, listening on 127.0.0.1 only
+   (§7). Still with the 12 V off, `send_move.py` on the Pi says `MATCH`
+   for every axis. For a test from the Mac, set `host` in
+   `/etc/lp-bridge.toml` to `0.0.0.0` and run
+   `sudo systemctl restart lp-bridge`; set it back afterwards.
+6. [ ] Shut the Pi down, then go on with step 5 of hardware Phase 2. The
+   drivers' current and the microstep caps are still the bench's
+   (`LIVING_PICTURE.md` §6.3).
+
+**Afterwards, in the text:**
+
+7. [ ] "The bench Pi" here means arm32v6-01 until the swap, and
+   retraject's Pi after it. Say "the frame's Pi" instead, and describe
+   its new services: `README.md`, `CLAUDE.md`, `pi/bridge/README.md`,
+   `FROM_RETRAJECT.md`, §2 and §7 of this plan, the start of §11, S1 to
+   S4b, decision 3, and §1 and Phase 2 of `LIVING_PICTURE.md`; also
+   `src/hardware/README.md` and the comment in `bridge.live.test.ts`,
+   unless S4b has deleted them. The owner's own notes on the two Pis need
+   the same.
+
+**Gate:** retraject's robot page runs a taught path on arm32v6-02 and
+says `MATCH` for all three motors; arm32v6-01 runs one bridge, this
+repository's; and the robot page can't connect to arm32v6-01.
+
 ### S5: on the kit (hardware Phases 2 and 3)
 
 1. Calibration: steps per mm, squareness, pen heights.
@@ -1123,7 +1193,8 @@ a black-led sketch over sparse colour layers, unmixed from the photo.
     moves to arm32v6-02 with a CNC shield and drivers of its own, still to
     buy, and runs retraject's version-1 bridge installed from retraject;
     the three 17HS4401 motors stay with it. Nothing changes on the Pis
-    until the new parts are in and you say go.
+    until the new parts are in and you say go. The steps are in §11,
+    "When the Pis swap roles".
 23. Delete the benchmark copy `~/lp-bench` on the Pi after S4a's
     record-rate test, which uses it?
 24. The digital twin stands at S4b item 3, where the virtual plotter was:

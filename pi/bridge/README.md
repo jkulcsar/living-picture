@@ -67,8 +67,8 @@ folder's `install.sh` still writes retraject's names
 runs retraject's own bridge, which it would replace, and arm32v6-02 is to
 become retraject's bench, with the bridge installed from
 [retraject](https://github.com/jkulcsar/retraject/blob/master/pi/bridge/README.md#install-on-a-pi)
-(`PLAN.md` §14, question 22). On any other Pi, from a copy of this
-folder:
+([`PLAN.md`](../../PLAN.md#when-the-pis-swap-roles) §11, "When the Pis
+swap roles"). On any other Pi, from a copy of this folder:
 
 ```sh
 sh install.sh

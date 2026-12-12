@@ -231,14 +231,18 @@ it can start as soon as the parcel is collected.
      worse, the cause is the new drive, not the mechanics.
 5. **Convert**, leaving the kit's controller as it is:
    - the two motors to the X and Y sockets of the bench's shield, which
-     moves into the frame with arm32v6-01 (§2). First measure the coil
-     pairs (§6.4, rule 5), set the drivers' current for these motors
-     (it is still set for the bench's), and change the caps under both
-     drivers from 1/16 to 1/8 steps (§6.3);
+     moves into the frame with arm32v6-01 (§2), after the steps in
+     [`PLAN.md`](PLAN.md#when-the-pis-swap-roles) §11, "When the Pis swap
+     roles". First measure the coil pairs (§6.4, rule 5), set the
+     drivers' current for these motors (it is still set for the bench's),
+     and change the caps under both drivers from 1/16 to 1/8 steps
+     (§6.3);
    - the servo's signal to GPIO 12, its 5 V from a 12 → 5 V buck module,
      its ground tied to the Pi's;
-   - the kit's 12 V / 2 A adapter may replace the bench's 1.5 A supply
-     if its plug fits the jack adapter; measure its polarity first.
+   - the 12 V from the kit's 2 A adapter, through a jack adapter that fits
+     its plug, as the bench's supply and jack adapter are to stay with
+     retraject (proposed: `PLAN.md` §11, the same steps); measure its
+     polarity first.
 6. Homing with hall sensors and magnets (silent, no clicking switches).
    Claude designs small clips that hold them on the 2020 profile.
 7. Claude adds the plotter software:
@@ -700,6 +704,7 @@ They apply in every phase, on the bench and in the frame.
 | 1C | 2 × TMC2209 SilentStepStick (DigiKey) | CHF 28 |
 | 2 | LY Drawbot CoreXY A3L kit (AliExpress), shipped free to a German address, ordered 2026-11-23, arrived 2026-12-10; plus 8.1% Swiss VAT when declared at the border | EUR 198 + about CHF 15–20 |
 | 2 | base board, MDF or plywood, about 63 × 51 cm or larger, 10–12 mm, cut at a DIY store | to price |
+| 2 | jack adapter with screw terminals that fits the kit's 12 V / 2 A adapter; 3 more microstep caps for the shield (§6.3) | to price |
 | 2 | 12 → 5 V buck module rated for at least 2 A (the servo now, the Pi later) | to price |
 | 2 | USB-C cable or adapter for the kit's controller on the Mac mini | to price |
 | 2 | hall sensors and magnets (the servo comes with the kit) | CHF 10 |
