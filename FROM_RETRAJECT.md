@@ -2,8 +2,10 @@
 
 These files were copied from [retraject](https://github.com/jkulcsar/retraject)
 at commit `b1ed0bf` (2026-12-03). They are copies, not a dependency:
-retraject is finished, and neither project has to stay compatible with the
-other. A change made here is not made there.
+retraject is finished, and a change made here is not made there. The one
+promise between the two is the bridge protocol's version 1, which
+retraject owns and this repository's bridge keeps while it grows
+version 2 (`PLAN.md` §10, decided 2026-12-12).
 
 | Here | From retraject | Changed since |
 |---|---|---|

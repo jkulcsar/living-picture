@@ -632,6 +632,7 @@ frame", which tells the service it is talking to an old bridge. Without
 that frame the bridge accepts only version-1 frames, so retraject's bench
 page still works while the frame service is disconnected (the bridge
 serves one host at a time) and the bridge is set to listen on the LAN.
+S4a's gate checks this against retraject's own version-1 tests (§10).
 
 **In the frame the bridge listens on 127.0.0.1 only**, so nothing on the
 WiFi can send step records past the service; the LAN setting remains for
@@ -747,11 +748,31 @@ Copied at retraject b1ed0bf; the details are in
 
 The TypeScript copies are deleted together in S4b, once the Rust encoder
 and player pass their gates: the encoder and its tests import the
-planner's modules. `bench/runtime` stays as a frozen record, with its
-own copy of what it imports.
+planner's modules. Before they go, the version-1 byte vectors of
+`src/hardware/protocol.test.ts` move into the Rust bridge's tests, so
+the version-1 check of S4a's gate outlives them. `bench/runtime` stays
+as a frozen record, with its own copy of what it imports.
 
-Copied rather than shared: retraject is finished, and copying
-means neither project has to stay compatible with the other.
+Copied rather than shared: retraject is finished, and copying means
+neither project's code has to follow the other's. **The one contract is
+the bridge protocol's version 1** (decided 2026-12-12). Retraject owns
+it: its Python `pi/bridge/` and its `src/hardware/` are the frozen
+reference, installable from retraject alone, and its robot page needs
+nothing from here. This repository's bridge, Python now and Rust later,
+grows version 2 (§7) and must still serve a host that never sends the
+version-2 frame. S4a's gate makes that a check, against retraject's own
+version-1 tests and its stop behaviour
+([`PROTOCOL.md`](https://github.com/jkulcsar/retraject/blob/master/pi/bridge/PROTOCOL.md)).
+
+*For later (noted 2026-12-12): a third public repository* for the bridge
+and its protocol, which both projects would pin. Not now: it would be a
+third repository to version and release, retraject's site would depend
+on it, and this bridge is to be rewritten in Rust (§7), with version-2
+features retraject's demo doesn't need. It becomes worth it once both
+projects change the same code: when the digital twin (§6) starts from
+retraject's scene and chart code and the two copies have to stay in
+step, or when a "Retraject's own" picture family (`LIVING_PICTURE.md`
+§5) needs retraject's kinematics. Question 25 keeps it open.
 
 ## 11. Phases
 
@@ -892,6 +913,14 @@ unknown.
   TCRT5000 over a drawn mark) and reports its step count.
 - With the host killed mid-run, and with a forced underrun: the pen lifts
   and the drivers stay on.
+- **Version 1 still holds** (§10). Without the version-2 frame, the bridge
+  passes retraject's version-1 checks: the byte vectors of retraject's
+  [`src/hardware/protocol.test.ts`](https://github.com/jkulcsar/retraject/blob/master/src/hardware/protocol.test.ts),
+  `send_move.py`'s quintic run, one run from retraject's robot page, and
+  version 1's stop behaviour: the drivers off after a completed run
+  (`disable_when_idle`, on by default), and `ESTOP` or a closed socket
+  stopping the wave at once, drivers off
+  ([`PROTOCOL.md`](https://github.com/jkulcsar/retraject/blob/master/pi/bridge/PROTOCOL.md)).
 
 This also serves hardware Phase 1B, the paper rig, which needs the
 sensor-stopped paper moves before the plotter arrives.
@@ -1003,6 +1032,12 @@ a black-led sketch over sparse colour layers, unmixed from the photo.
 7. HTTPS on the LAN from the start (2026-12-04): names under `lp.<domain>`
    at Cloudflare, a Let's Encrypt wildcard certificate through the DNS
    challenge (§6).
+8. Copies, with the bridge protocol's version 1 as the one contract
+   between the projects (2026-12-12, §10): retraject owns version 1, and
+   this repository's bridge keeps it while it grows version 2.
+9. Each project has its own motors, CNC shield and drivers (2026-12-12):
+   arm32v6-01 and the bench's shield and drivers go into the frame;
+   retraject's bench gets its own on arm32v6-02 (question 22).
 
 **Proposed by this plan (confirm or change):**
 1. File importers in TypeScript in the browser; generators, photo
@@ -1081,11 +1116,19 @@ a black-led sketch over sparse colour layers, unmixed from the photo.
 **Later:**
 20. ~~HTTPS on the LAN?~~ Decided 2026-12-04: yes, from the start (§6).
 21. When do colour pens matter?
-22. When the kit arrives: does arm32v6-01 move into the frame, or does
-    arm32v6-02 take over?
+22. ~~When the kit arrives: does arm32v6-01 move into the frame, or does
+    arm32v6-02 take over?~~ Answered 2026-12-12: arm32v6-01 moves into
+    the frame, with the bench's CNC shield and drivers. Retraject's bench
+    moves to arm32v6-02 with a CNC shield and drivers of its own, still to
+    buy, and runs retraject's version-1 bridge installed from retraject;
+    the three 17HS4401 motors stay with it. Nothing changes on the Pis
+    until the new parts are in and you say go.
 23. Delete the benchmark copy `~/lp-bench` on the Pi after S4a's
     record-rate test, which uses it?
 24. The digital twin stands at S4b item 3, where the virtual plotter was:
     should a first version, of the plan only, come earlier (S1)? And
     which phase takes the story on GitHub Pages (§6)? It needs a public
     build (CI, S1 item 1).
+25. A third public repository for the bridge and its protocol, pinned by
+    both projects (noted 2026-12-12)? Not now; §10 says when it would
+    become worth it.

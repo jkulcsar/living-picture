@@ -43,7 +43,7 @@ aluminium frame, whose design is kept in Phase 5.
 | Mechanism | LY Drawbot CoreXY "Normal Version A3L": a kit of 2020 aluminium profile with V-wheels, two fixed motors and a servo pen lift. Fallback: build [PlotteRXY](https://github.com/jamescarruthers/PlotteRXY) ([`plotterxy-mechanics.md`](docs/research/plotterxy-mechanics.md)) |
 | Picture | up to 42 × 29.7 cm landscape, the kit's drawing area, on a 42 cm paper roll |
 | Box | open (§9): a bought box, or a frame of its own built on the plotter's aluminium frame, about 66 × 54 × 15 cm and 7–8 kg (estimates). The plotter alone is 63 × 51 × 12 cm |
-| Drive | the bench Pi (§2 of retraject's [`HARDWARE.md`](https://github.com/jkulcsar/retraject/blob/master/HARDWARE.md)), pigpio waveforms, 3 stepper drivers on one CNC shield |
+| Drive | the bench Pi, arm32v6-01 (§2 of retraject's [`HARDWARE.md`](https://github.com/jkulcsar/retraject/blob/master/HARDWARE.md)), with the bench's CNC shield and its 3 drivers, DRV8825s until TMC2209s replace them (Phase 5); pigpio waveforms. Retraject's bench gets a shield and drivers of its own (§2) |
 | Motors | M1, M2: CoreXY, the kit's two steppers. M3: paper take-up. Pen lift: the kit's servo |
 | Colours | one pen first, a capped pen rack with 4–6 colours later |
 | Operation | schedules stored on the Pi and played on a timer; no cloud, no browser at run time |
@@ -65,6 +65,7 @@ behind the mat border; the Pi and drivers sit behind the backing board.
 | Paper: catch-free spring supply roll, worm-geared take-up | The spring keeps tension and rewinds; the worm gear holds when unpowered, because a plain NEMA17 is back-driven by the spring |
 | Replay found by margin marks | Step counts alone drift (slip, humidity, a changing roll diameter); a pigment bar read by a TCRT5000 sensor gives a fixed reference |
 | One CNC shield carries all the drivers | It has four sockets (three used, one spare), one screw terminal for the motor supply and one shared enable line, which is what the GPIO plan uses (§6). The single-driver carrier boards first planned had sold out when the bench kit was ordered. The price: the drivers cannot be switched off one by one |
+| Each project its own electronics (2026-12-12) | The frame takes arm32v6-01 with the bench's CNC shield and drivers. Retraject's bench moves to arm32v6-02 with a shield and drivers of its own, to be bought, and keeps the three 17HS4401 motors, so its robot page keeps working on retraject's version-1 bridge while the frame is built ([`PLAN.md`](PLAN.md) §10, §14 question 22) |
 | TMC2209 drivers in the frame | Every quiet build in the research uses Trinamic drivers; they plug into the same sockets on the shield in step/dir mode |
 | One engine, in Rust, in the browser and on the Pi (2026-12-03) | The generators, the composer and the motion planner are one Rust crate, compiled to WebAssembly for the browser's preview and natively for the Pi 1, so the preview is what the frame draws. On the Pi 1 the runtime benchmark measured Rust against TypeScript on Node 22 (a service answering 0.05 s after launch against 8.9 s, in 2.6 MB against 56 MB) and ran one crate both ways, so neither a Python port nor Node is needed; Node was removed from the Pi ([`PLAN.md`](PLAN.md) §2 and §13). A newer Pi inside the frame stays a fallback only |
 | Schedules stored on the Pi | Two commercial wall robots (Scribit, iBoardbot) stopped working when their makers' servers went down |
@@ -230,7 +231,8 @@ it can start as soon as the parcel is collected.
      baseline for the converted machine. If the converted machine draws
      worse, the cause is the new drive, not the mechanics.
 5. **Convert**, leaving the kit's controller as it is:
-   - the two motors to the shield's X and Y sockets, after the checks of
+   - the two motors to the X and Y sockets of the bench's shield, which
+     moves into the frame with arm32v6-01 (§2), after the checks of
      retraject's
      [`HARDWARE.md`](https://github.com/jkulcsar/retraject/blob/master/HARDWARE.md)
      §8.2: coil pairs measured, Vref set for the motors' rated current
@@ -581,6 +583,7 @@ breadboard (`HARDWARE.md` §8.2, rule 3).
 | 1B | TCRT5000 module, NEMA17 worm-gear motor | to price |
 | 1C | 2 × TMC2209 SilentStepStick (DigiKey) | CHF 28 |
 | 2 | LY Drawbot CoreXY A3L kit (AliExpress), shipped free to a German address, ordered 2026-11-23, arrived 2026-12-10; plus 8.1% Swiss VAT when declared at the border | EUR 198 + about CHF 15–20 |
+| 2 | a CNC shield and three drivers for retraject's bench on arm32v6-02, since the bench's set goes into the frame (§2) | to price |
 | 2 | base board, MDF or plywood, about 63 × 51 cm or larger, 10–12 mm, cut at a DIY store | to price |
 | 2 | 12 → 5 V buck module rated for at least 2 A (the servo now, the Pi later) | to price |
 | 2 | USB-C cable or adapter for the kit's controller on the Mac mini | to price |
