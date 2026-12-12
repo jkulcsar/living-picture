@@ -66,7 +66,7 @@ behind the mat border; the Pi and drivers sit behind the backing board.
 | Paper: catch-free spring supply roll, worm-geared take-up | The spring keeps tension and rewinds; the worm gear holds when unpowered, because a plain NEMA17 is back-driven by the spring |
 | Replay found by margin marks | Step counts alone drift (slip, humidity, a changing roll diameter); a pigment bar read by a TCRT5000 sensor gives a fixed reference |
 | One CNC shield carries all the drivers | It has four sockets (three used, one spare), one screw terminal for the motor supply and one shared enable line, which is what the GPIO plan uses (§6). The single-driver carrier boards first planned had sold out when the bench kit was ordered. The price: the drivers cannot be switched off one by one |
-| Each project its own electronics (2026-12-12) | The frame takes arm32v6-01 with the bench's CNC shield and drivers. Retraject's bench moves to arm32v6-02 with a shield and drivers of its own, to be bought, and keeps the three 17HS4401 motors, so its robot page keeps working on retraject's version-1 bridge while the frame is built ([`PLAN.md`](PLAN.md) §10, §14 question 22) |
+| Each project its own electronics (2026-12-12) | The frame takes arm32v6-01 with the bench's CNC shield and drivers. Retraject's bench moves to arm32v6-02 with a shield and drivers of its own, to be bought, and keeps the three 17HS4401 motors and the 12 V / 1.5 A supply with its jack adapter; the frame runs on the kit's 12 V / 2 A supply until Phase 5. So retraject's robot page keeps working on retraject's version-1 bridge while the frame is built ([`PLAN.md`](PLAN.md) §10, §14 question 22) |
 | TMC2209 drivers in the frame | Every quiet build in the research uses Trinamic drivers; they plug into the same sockets on the shield in step/dir mode |
 | One engine, in Rust, in the browser and on the Pi (2026-12-03) | The generators, the composer and the motion planner are one Rust crate, compiled to WebAssembly for the browser's preview and natively for the Pi 1, so the preview is what the frame draws. On the Pi 1 the runtime benchmark measured Rust against TypeScript on Node 22 (a service answering 0.05 s after launch against 8.9 s, in 2.6 MB against 56 MB) and ran one crate both ways, so neither a Python port nor Node is needed; Node was removed from the Pi ([`PLAN.md`](PLAN.md) §2 and §13). A newer Pi inside the frame stays a fallback only |
 | Schedules stored on the Pi | Two commercial wall robots (Scribit, iBoardbot) stopped working when their makers' servers went down |
@@ -239,10 +239,9 @@ it can start as soon as the parcel is collected.
      (§6.3);
    - the servo's signal to GPIO 12, its 5 V from a 12 → 5 V buck module,
      its ground tied to the Pi's;
-   - the 12 V from the kit's 2 A adapter, through a jack adapter that fits
-     its plug, as the bench's supply and jack adapter are to stay with
-     retraject (proposed: `PLAN.md` §11, the same steps); measure its
-     polarity first.
+   - the 12 V from the kit's 2 A supply, through a jack adapter that fits
+     its plug (the bench's supply and jack adapter stay with retraject,
+     §2); measure its polarity first.
 6. Homing with hall sensors and magnets (silent, no clicking switches).
    Claude designs small clips that hold them on the 2020 profile.
 7. Claude adds the plotter software:
@@ -637,8 +636,7 @@ run at 1.0–1.2 A (Vref 0.50–0.60 V).
 - The TMC2209 has its own values: about 1.1 V for 0.8 A (Phase 1C).
 - The 12 V supply sees less than the coil current: about 0.3–0.4 A per
   motor at 1.0–1.2 A, by estimate. When the loaded plotter runs fast,
-  watch for the supply cutting out; the kit's 2 A adapter gives more than
-  the bench's 1.5 A.
+  watch for the kit's 2 A supply cutting out.
 
 **Microsteps.** Each socket has three jumper positions under the driver,
 M0 to M2 (not the motors M1 to M3). Fit the caps before seating the
@@ -664,7 +662,7 @@ They apply in every phase, on the bench and in the frame.
 2. Set Vref with no motor connected, the Pi on (its 3.3 V wakes the
    driver) and the 12 V on. Then 12 V off, connect the motor, 12 V on.
 3. Keep 12 V off the breadboard and away from the Pi: 12 V on a header
-   pin destroys it. From the jack adapter (5.5/2.1 mm) it goes to the
+   pin destroys it. From the jack adapter it goes to the
    shield's screw terminal and the buck module's input, nothing else.
    Jumper wires are thin: use two side by side for each pole. The
    supply must be DC. Before the first connection, measure the jack
@@ -704,7 +702,7 @@ They apply in every phase, on the bench and in the frame.
 | 1C | 2 × TMC2209 SilentStepStick (DigiKey) | CHF 28 |
 | 2 | LY Drawbot CoreXY A3L kit (AliExpress), shipped free to a German address, ordered 2026-11-23, arrived 2026-12-10; plus 8.1% Swiss VAT when declared at the border | EUR 198 + about CHF 15–20 |
 | 2 | base board, MDF or plywood, about 63 × 51 cm or larger, 10–12 mm, cut at a DIY store | to price |
-| 2 | jack adapter with screw terminals that fits the kit's 12 V / 2 A adapter; 3 more microstep caps for the shield (§6.3) | to price |
+| 2 | jack adapter with screw terminals that fits the plug of the kit's 12 V / 2 A supply; 3 more microstep caps for the shield (§6.3) | to price |
 | 2 | 12 → 5 V buck module rated for at least 2 A (the servo now, the Pi later) | to price |
 | 2 | USB-C cable or adapter for the kit's controller on the Mac mini | to price |
 | 2 | hall sensors and magnets (the servo comes with the kit) | CHF 10 |

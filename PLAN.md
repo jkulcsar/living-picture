@@ -948,8 +948,8 @@ sensor-stopped paper moves before the plotter arrives.
 
 arm32v6-01, the shield and its drivers go into the frame, and retraject's
 bench moves to arm32v6-02 (question 22). It has to be done before step 5
-of hardware Phase 2 (`LIVING_PICTURE.md`). Step 1 below comes before
-retraject's order, and steps 2 and 3 any time before the swap. The Pis
+of hardware Phase 2 (`LIVING_PICTURE.md`). Step 1 below can go into
+retraject's order, and steps 2 and 3 come any time before the swap. The Pis
 change only once the new shield and drivers are in and you say go.
 Retraject's half is in its
 [`HARDWARE.md`](https://github.com/jkulcsar/retraject/blob/master/HARDWARE.md#83-moving-the-bench-to-the-second-pi)
@@ -957,12 +957,13 @@ Retraject's half is in its
 
 **Before the swap:**
 
-1. [ ] Settle who keeps what exists only once: the 12 V / 1.5 A supply,
-   the jack adapter and the jumper wires. Proposed: the supply and its
-   adapter stay with retraject; the frame uses the kit's 12 V / 2 A
-   adapter, with a jack adapter that fits its plug; whoever is short of
-   jumper wires buys a second set. The frame's shield also needs three
-   more microstep caps: it has one per driver, and 1/8 steps take two.
+1. [ ] Order the frame's own parts. The 12 V / 1.5 A supply and its jack
+   adapter stay with retraject, and the frame uses the kit's 12 V / 2 A
+   supply (decided 2026-12-12). So the frame needs a jack adapter that
+   fits the kit's plug, and three more microstep caps: its shield has one
+   per driver, and 1/8 steps take two. The one set of jumper wires is
+   enough for both shields: each takes nine F/F wires, and the set has
+   twenty.
 2. [ ] Run the tests that need a turning motor while the bench's motors
    are still here: hardware Phase 1C's noise baseline, and the gates of
    S4a and S4b. What isn't done by then runs on the kit's two motors
