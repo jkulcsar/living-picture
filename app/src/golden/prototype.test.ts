@@ -1,9 +1,9 @@
 // The S1 gate's comparison with the prototype (PLAN.md §11, S1): "run at the
 // prototype's area and with its mulberry32, every family reproduces the
 // prototype's polylines from the same seeds, within a tolerance set per
-// family from the first run". The prototype itself, retraject's gen.js
-// copied verbatim (prototype/gen.js, FROM_RETRAJECT.md), runs here in V8
-// beside the engine's generator job in WebAssembly, and the two pictures
+// family from the first run". The prototype itself, gen.js in
+// prototypes/generators/ (moved from retraject, unchanged), runs here in
+// V8 beside the engine's generator job in WebAssembly, and the two pictures
 // are compared at the micrometre: the prototype's millimetres × 1,000
 // rounded half up, as the engine rounds, encoded as paths.bin
 // (encodePaths) and compared byte for byte, which holds every polyline's
@@ -14,7 +14,7 @@ import { readFileSync } from "node:fs";
 import { beforeAll, describe, expect, it } from "vitest";
 import { EngineHost, generatorJobParams, JOB_GENERATOR, type Engine, type GeneratorSource, type Rect } from "../engine/engine.ts";
 import { decodePaths, encodePaths, type Path } from "../engine/paths.ts";
-import { GENERATORS, innerBox, type ChladniParams, type Polyline } from "./prototype/gen.js";
+import { GENERATORS, innerBox, type ChladniParams, type Polyline } from "../../../prototypes/generators/gen.js";
 
 /**
  * Each family's tolerance, in µm, the most a coordinate may differ from the prototype's rounded to
@@ -32,7 +32,7 @@ const AREA: Rect = { x0: box.x0 * 1000, y0: box.y0 * 1000, x1: box.x1 * 1000, y1
 
 /** The prototype's mode pairs, which its vary draws from: CHLADNI_PAIRS, read from its source (gen.js doesn't export it). */
 const PAIRS: [number, number][] = JSON.parse(
-  /const CHLADNI_PAIRS = (\[[[\]\d, ]*\]);/.exec(readFileSync(new URL("./prototype/gen.js", import.meta.url), "utf8"))![1],
+  /const CHLADNI_PAIRS = (\[[[\]\d, ]*\]);/.exec(readFileSync(new URL("../../../prototypes/generators/gen.js", import.meta.url), "utf8"))![1],
 );
 
 /** Millimetres to micrometres, rounded half up, as the engine's Point::from_mm. */

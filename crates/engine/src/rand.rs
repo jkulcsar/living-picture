@@ -1,7 +1,7 @@
 //! mulberry32: the generators' random numbers (PLAN.md §3).
 //!
-//! Bit for bit the prototype's `rng(seed)` (retraject,
-//! `prototypes/generators/gen.js`), so a prototype seed gives the same
+//! Bit for bit the prototype's `rng(seed)`
+//! (`prototypes/generators/gen.js`), so a prototype seed gives the same
 //! stream:
 //!
 //! ```js

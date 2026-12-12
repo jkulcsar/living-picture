@@ -1,7 +1,8 @@
-// Types for gen.js, retraject's generator prototype, copied verbatim beside
-// this file as the reference the S1 gate compares the engine's generators
-// with (FROM_RETRAJECT.md). Only what the tests use is declared; gen.js
-// itself is plain JavaScript, never type-checked or bundled into the app.
+// Types for gen.js beside this file, the generator prototype (moved from
+// retraject unchanged, README.md), which is the reference the S1 gate
+// compares the engine's generators with (app/src/golden/prototype.test.ts).
+// Only what the tests use is declared; gen.js itself is plain JavaScript,
+// never type-checked or bundled into the app.
 
 /** A point in millimetres, y down. */
 export type Point = [number, number];

@@ -1,4 +1,4 @@
-// mulberry32 as the generator prototype has it: `rng` from retraject's
+// mulberry32 as the generator prototype has it: `rng` from
 // prototypes/generators/gen.js, copied unchanged but for the types. It is
 // the reference the engine's mulberry32 (crates/engine/src/rand.rs) must
 // match bit for bit, so a prototype seed gives the same stream (PLAN.md §3).

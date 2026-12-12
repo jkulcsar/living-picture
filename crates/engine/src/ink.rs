@@ -10,7 +10,7 @@
 //! out[c] = paper[c] · exp(−Σ over pens of absorb[c] · density)
 //! ```
 //!
-//! then encoded to 8-bit sRGB. A port of retraject's
+//! then encoded to 8-bit sRGB. A port of the prototype's
 //! `prototypes/generators/ink.js`, which had one pen and worked on
 //! gamma-encoded values. The constants are S1's assumptions
 //! ([`Profile::a3`]) until a scanned test sheet gives measured ones (S2,

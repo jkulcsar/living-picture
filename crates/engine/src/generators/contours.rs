@@ -3,7 +3,7 @@
 //! use it, and the cylinder and the vortex street will.
 //!
 //! An exact port of the generator prototype's `contours(f, levels, step,
-//! box)` (retraject, `prototypes/generators/gen.js`), so that from the same
+//! box)` (`prototypes/generators/gen.js`), so that from the same
 //! field it gives the prototype's polylines in the prototype's order, point
 //! for point. Every float expression keeps JavaScript's order of evaluation
 //! (left to right, no fused operations), so where the field's own maths

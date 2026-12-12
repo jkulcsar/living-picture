@@ -8,8 +8,8 @@
 //! `k·1.8 / (levels + 1)` for `k` from `−levels` to `levels`, on a grid of
 //! about 1.5 mm ([`super::contours`]).
 //!
-//! Ported from the generator prototype (retraject,
-//! `prototypes/generators/gen.js`: `chladni`, and `GENERATORS.chladni` for
+//! Ported from the generator prototype
+//! (`prototypes/generators/gen.js`: `chladni`, and `GENERATORS.chladni` for
 //! the defaults, `vary` and the label). The prototype normalises over its
 //! inner box, 8 to 452 by 8 to 322 mm; the port over the area it is given,
 //! so at that box it computes the prototype's values, with `nπX` evaluated

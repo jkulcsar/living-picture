@@ -468,8 +468,9 @@ planner → player.
   An ink limiter keeps every 5 mm square under a cap, breaking a line
   where it would overfill a square: about 45 mm of line for a fineliner,
   and for the ballpoint whatever the 1A stack test allows (the sweeps
-  prototype uses 300 mm as a placeholder). The prototype showed it is
-  needed: Bohmian trajectories crowd at the slits, and a harmonograph's
+  prototype uses 300 mm as a placeholder). The prototype
+  ([`prototypes/generators/`](prototypes/generators/README.md)) showed it
+  is needed: Bohmian trajectories crowd at the slits, and a harmonograph's
   fading centre gets heavy. Good fineliner pictures took 5–25 minutes.
 - **Planner and player** take these paths as they take any others.
 

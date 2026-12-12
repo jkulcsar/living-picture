@@ -15,13 +15,7 @@ other. A change made here is not made there.
 | `pi/bridge/` | `pi/bridge/` | `bridge.py` logs how much motion is queued at each wave hand-over (`e9b0cc3`); `README.md` and `config.example.toml` point to retraject's `HARDWARE.md` at `b1ed0bf` (2026-12-11) |
 | `pi/wifi/` | `pi/wifi/` | `README.md` no longer names the home network (2026-12-11, in retraject too) |
 | `bench/runtime/protocol.py` | `pi/bridge/protocol.py` | — |
-| `app/src/golden/mulberry32.ts` | `rng` in `prototypes/generators/gen.js` | types added; the reference the engine's mulberry32 is tested against |
-| `app/src/golden/prototype/gen.js` | `prototypes/generators/gen.js`, as last changed in commit `56b210c30219fde42499d13d8f041c25b958b426` (2026-11-08; the same at `b1ed0bf`) | — (verbatim; its types are in `gen.d.ts` beside it). The reference the S1 gate's comparison runs: `app/src/golden/prototype.test.ts` draws each family with it and with the engine at the prototype's area and compares them at the micrometre. Only the tests import it |
-
-Not copied into the app: the picture-generator prototype
-(`prototypes/generators/` in retraject). It is ported to Rust in S1
-rather than copied (see `PLAN.md` §4.1); `gen.js` is here only as the
-tests' reference.
+| `app/src/golden/mulberry32.ts` | `rng` in `prototypes/generators/gen.js` (the prototype, which has since moved here, below) | types added; the reference the engine's mulberry32 is tested against |
 
 ## Moved, not copied
 
@@ -29,14 +23,15 @@ tests' reference.
 |---|---|---|
 | `PLAN.md` | `LIVING_PICTURE_SOFTWARE.md`, the draft of 2026-12-03 at commit `b1ed0bf`, where it stays; retraject keeps a pointer since 2026-12-11 | rewritten on 2026-12-04 as this repository's founding plan, with the decisions, measurements and research since (its header) |
 | `LIVING_PICTURE.md` | `LIVING_PICTURE.md`, moved on 2026-12-10 at commit `bf2ebfd`, where its history stays; retraject keeps a pointer | the links to `HARDWARE.md` and `MECHANICS.md`, which stay in retraject, go to its copy on GitHub; the software plan's link goes to `PLAN.md`; the kit's arrival on 2026-12-10 recorded. From here on it is changed only here |
+| `prototypes/generators/` | `prototypes/generators/`, the picture-generator prototype, moved on 2026-12-12 at commit `915508a`, where its history stays (`gen.js` last changed in `56b210c`, 2026-11-08) | the `.js` and `.mjs` files and `page.html` unchanged, byte for byte: a frozen reference, ported to Rust in S1 (`PLAN.md` §4.1) and never bundled into the app. `README.md` rewritten for its new home; `.gitignore` also keeps PNGs out. `gen.d.ts`, the types the tests use, moved in from `app/src/golden/prototype/`, and the verbatim copy of `gen.js` there (since 2026-12-05) is gone: `app/src/golden/prototype.test.ts` now runs this folder's `gen.js` |
 
 ## Ported, not copied
 
 | Here | From | What changed |
 |---|---|---|
-| `crates/engine/src/compose.rs` | the composer in retraject's `prototypes/generators/gen.js`: clipping, simplifying, the ink ledger | integer micrometres; Douglas–Peucker with its own stack, in windows of 1,024 points; the cap admits a line piece by piece within each 5 mm cell, and gives back the ink of a run it cut shorter than 2 mm |
-| `crates/engine/src/ink.rs` | retraject's `prototypes/generators/ink.js` | several pens; a sample's ink spreads across the line's width once a line is wider than 0.75 px (below that, the prototype's bits); a sample at the image's edge keeps the part of it inside |
+| `crates/engine/src/compose.rs` | the composer in `prototypes/generators/gen.js`: clipping, simplifying, the ink ledger | integer micrometres; Douglas–Peucker with its own stack, in windows of 1,024 points; the cap admits a line piece by piece within each 5 mm cell, and gives back the ink of a run it cut shorter than 2 mm |
+| `crates/engine/src/ink.rs` | `prototypes/generators/ink.js` | several pens; a sample's ink spreads across the line's width once a line is wider than 0.75 px (below that, the prototype's bits); a sample at the image's edge keeps the part of it inside |
 | `crates/engine/src/plan.rs` | this repository's `bench/runtime/rust/src/plan.rs`, the runtime benchmark's planner | see the module's doc: repeated points skipped, reversals stop, the centripetal limit; without that limit (a switch only the tests reach) it is the benchmark's twin, bit for bit |
-| `crates/engine/src/generators/contours.rs` | `contours` in retraject's `prototypes/generators/gen.js` | resumable (a row of values, then a row of cells at a level, a unit); each edge's segments in two slots instead of a `Map`; points rounded to the micrometre at the end. The same polylines in the same order, and the same floats where libm's maths gives V8's |
+| `crates/engine/src/generators/contours.rs` | `contours` in `prototypes/generators/gen.js` | resumable (a row of values, then a row of cells at a level, a unit); each edge's segments in two slots instead of a `Map`; points rounded to the micrometre at the end. The same polylines in the same order, and the same floats where libm's maths gives V8's |
 | `crates/engine/src/generators/chladni.rs` | `chladni` and `GENERATORS.chladni` in the same file | the area is a parameter (the prototype's was fixed); parameters outside their ranges, and equal modes, are refused; an ASCII label. At the prototype's area it draws the prototype's lines to the micrometre (the module's doc) |
 | `crates/engine/src/caption/futural.jhf` | not from retraject: the Hershey Roman Simplex font from [kamalmostafa/hershey-fonts](https://github.com/kamalmostafa/hershey-fonts) | none; its terms and acknowledgements are in `caption/NOTICE.md` |

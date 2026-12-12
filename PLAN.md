@@ -186,10 +186,10 @@ depend on n; the golden test runs each job with two step sizes.
 - **Paths.** Polylines in integer micrometres, grouped by pen. `paths.bin`
   starts with a magic number and a format version, then delta-varints
   (about 0.1 MB per 100 m of line).
-- **Composer.** From retraject's prototype: clipping to the area,
-  simplifying to 0.05–0.1 mm, joining ends, and the ink cap: a ledger of
-  line per 5 mm cell across all pens. About 45 mm for a fineliner; the
-  ballpoint's comes from the hardware plan's stack test.
+- **Composer.** From the prototype (`prototypes/generators/`): clipping
+  to the area, simplifying to 0.05–0.1 mm, joining ends, and the ink cap:
+  a ledger of line per 5 mm cell across all pens. About 45 mm for a
+  fineliner; the ballpoint's comes from the hardware plan's stack test.
 - **Order.** Merge touching ends, greedy nearest-neighbour with reversal on
   a uniform grid, then a neighbour-list 2-opt. Measured on 5,000 strokes:
   94–99.5 % less pen-up travel in milliseconds, then 17–23 % more in
@@ -249,12 +249,14 @@ unless the importers are ported.
 
 ### 4.1 Generators
 
-The seven families of retraject's `prototypes/generators/`, ported to
-Rust: Chladni figures, flow past a spinning cylinder, the Kármán vortex
-street, the Bohmian double slit, the harmonograph, curl-noise flow and
-sweeps. Each is a pure function of its parameters, its area and a seed. The
-prototype drew for 460 × 330 mm (sweeps for 350 × 330 mm); the port takes
-the area as a parameter and draws for the kit's 420 × 297 mm.
+The seven families of the prototype in
+[`prototypes/generators/`](prototypes/generators/README.md) (moved here
+from retraject on 2026-12-12), ported to Rust: Chladni figures, flow past
+a spinning cylinder, the Kármán vortex street, the Bohmian double slit,
+the harmonograph, curl-noise flow and sweeps. Each is a pure function of
+its parameters, its area and a seed. The prototype drew for 460 × 330 mm
+(sweeps for 350 × 330 mm); the port takes the area as a parameter and
+draws for the kit's 420 × 297 mm.
 
 Their budgets come out longer than the prototype's. The prototype
 estimated `down/50 + up/200 + 0.24 s per lift`, with no acceleration and
@@ -739,7 +741,7 @@ Copied at retraject b1ed0bf; the details are in
 | `src/hardware/` | records, the encoder's merge, the bridge protocol | copied with their tests: the test vectors for the Rust encoder and protocol |
 | `pi/bridge/` | the executor | copied; grows into version 2 |
 | `pi/wifi/` | the WiFi watchdog and network tests | copied |
-| `prototypes/generators/` | the generators, composer and ink preview | ported to Rust in S1, with tests against the prototype |
+| `prototypes/generators/` | the generators, composer and ink preview | ported to Rust in S1, with tests against the prototype. The prototype itself moved here on 2026-12-12 and is kept unchanged as the tests' reference |
 | `src/charts.ts`, `src/scene/` | the digital twin (§6), speed charts | as needed |
 
 The TypeScript copies are deleted together in S4b, once the Rust encoder

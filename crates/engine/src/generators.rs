@@ -1,6 +1,6 @@
 //! The generators (PLAN.md §4.1): pictures from mathematics and physics,
 //! each a pure function of its family's parameters and its area, ported
-//! from retraject's prototype (`prototypes/generators/gen.js`). A seed
+//! from the prototype (`prototypes/generators/gen.js`). A seed
 //! enters through a family's `vary(seed)`, which draws parameters from
 //! mulberry32 as the prototype does, so a prototype seed gives the same
 //! picture.
