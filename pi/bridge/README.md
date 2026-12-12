@@ -7,7 +7,7 @@ turns step schedules into motor pulses. It grows into version 2
 every step; the bridge receives them over a WebSocket and replays them
 with pigpio's DMA waves, accurate to a few microseconds. No kinematics
 here: the host owns the math, the Pi owns the time. See `PROTOCOL.md`
-for the frames and retraject's [`HARDWARE.md`](https://github.com/jkulcsar/retraject/blob/b1ed0bf/HARDWARE.md) §3–4 for the design.
+for the frames and retraject's [`HARDWARE.md`](https://github.com/jkulcsar/retraject/blob/master/HARDWARE.md) §3–4 for the design.
 
 | File | What it is |
 |---|---|
@@ -51,7 +51,7 @@ two services: `pigpiod` (listening on localhost only) and
    --seconds 2 --back`. Every axis line should say `MATCH`. The bridge
    log ends with the busiest wave's build share.
 3. **LED or multimeter** on GPIO 17 (pin 11): the same move blinks it.
-4. **One motor**, drivers wired per retraject's [`HARDWARE.md`](https://github.com/jkulcsar/retraject/blob/b1ed0bf/HARDWARE.md) §4.1, Vref set:
+4. **One motor**, drivers wired per retraject's [`HARDWARE.md`](https://github.com/jkulcsar/retraject/blob/master/HARDWARE.md) §4.1, Vref set:
    repeat step 2 and watch the shaft go out and back to its paper pointer.
 
 `send_move.py --axes 0,1,2` moves all three together. Ctrl-C sends
