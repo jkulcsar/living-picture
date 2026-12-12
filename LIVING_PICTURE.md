@@ -11,7 +11,8 @@ The trajectory mathematics of 1997, leaving a trace on the wall.*
 *Moved here from [retraject](https://github.com/jkulcsar/retraject) on
 2026-12-10; its history until then is there, up to commit `bf2ebfd`.
 `HARDWARE.md` (the electronics bench) stays in retraject, and the links
-to it go to its copy on GitHub. `MECHANICS.md` (the self-built fallback)
+to it go to its copy on GitHub; what the frame needs from it is in §6
+since 2026-12-12. `MECHANICS.md` (the self-built fallback)
 followed on 2026-12-12, as
 [`docs/research/plotterxy-mechanics.md`](docs/research/plotterxy-mechanics.md).
 `pi/bridge/` and `src/hardware/` are this repository's copies
@@ -93,9 +94,7 @@ NEMA17 with a worm gearbox (around 1:20–1:50), bought in Phase 1.
 - One change at a time, verified before the next. Results go into this
   file's phase sections as they happen.
 - Printed parts are batched per phase, since the printer is borrowed.
-- Bench safety rules in retraject's
-  [`HARDWARE.md`](https://github.com/jkulcsar/retraject/blob/master/HARDWARE.md)
-  §8.2 apply throughout.
+- The power-up rules of §6.4 apply throughout.
 
 ## 4. Phases
 
@@ -110,7 +109,7 @@ This is the software foundation everything else stands on.
 1. **Done 2026-11-30 to 12-03:** the kit (`HARDWARE.md` §8.1) arrived;
    the shield checks passed, Vref is set on all three drivers, and all
    three axes are wired. The bench log is the "Retraject Bench Log"
-   artifact; its findings are in `HARDWARE.md` §8.1.
+   artifact; its findings are in §6.2 and §6.3.
 2. **Done:** pigpio's daemon is a system service on the Pi that starts at
    boot (installed by the bridge's `install.sh`).
 3. **Done:** Claude wrote the bridge, [`pi/bridge/`](pi/bridge/): a
@@ -232,11 +231,10 @@ it can start as soon as the parcel is collected.
      worse, the cause is the new drive, not the mechanics.
 5. **Convert**, leaving the kit's controller as it is:
    - the two motors to the X and Y sockets of the bench's shield, which
-     moves into the frame with arm32v6-01 (§2), after the checks of
-     retraject's
-     [`HARDWARE.md`](https://github.com/jkulcsar/retraject/blob/master/HARDWARE.md)
-     §8.2: coil pairs measured, Vref set for the motors' rated current
-     with no motor connected;
+     moves into the frame with arm32v6-01 (§2). First measure the coil
+     pairs (§6.4, rule 5), set the drivers' current for these motors
+     (it is still set for the bench's), and change the caps under both
+     drivers from 1/16 to 1/8 steps (§6.3);
    - the servo's signal to GPIO 12, its 5 V from a 12 → 5 V buck module,
      its ground tied to the Pi's;
    - the kit's 12 V / 2 A adapter may replace the bench's 1.5 A supply
@@ -292,7 +290,8 @@ the carriage stays parked with the drivers off.
    - a systemd timer for live mode (draw, cap, park, advance) and
      gallery mode (rewind to the previous mark, show);
    - quiet hours;
-   - resuming correctly after a power cut;
+   - resuming correctly after a power cut (first the cold-start test in
+     §9, "The 12 V in the finished frame");
    - a log you can read from the browser.
 
 **Gate:** ten pictures drawn on the schedule, then replayed in order,
@@ -322,7 +321,8 @@ Either way:
    12 → 5 V buck module from Phase 2 now feeds the Pi as well as the
    servo. The bench supply's 1.5 A is too tight for motors, Pi and servo
    together, and the kit's 2 A adapter has little to spare. One cable
-   leaves through a hole in the back.
+   leaves through a hole in the back. With one supply, the 12 V can no
+   longer wait for the Pi (§6.4, rule 8): settle that first (§9).
 4. Mount the Pi and the shield behind the backing board, with one
    connector per motor and sensor. The shield has pins underneath: put
    it on standoffs or a printed tray.
@@ -533,17 +533,27 @@ a roll's series without a browser ([`PLAN.md`](PLAN.md) §4.1).
 
 ## 6. GPIO and power plan (draft)
 
-| Function | BCM GPIO | Header pin |
-|---|---|---|
-| M1 STEP / DIR (shield socket X) | 17 / 27 | 11 / 13 |
-| M2 STEP / DIR (shield socket Y) | 22 / 23 | 15 / 16 |
-| M3 STEP / DIR (shield socket Z) | 24 / 25 | 18 / 22 |
-| Driver enable, shared (shield EN) | 5 (pulled up at boot, plus the shield's 10 kΩ) | 29 |
-| Pen servo | 12 | 32 |
-| Home sensors X / Y (hall) | 6 / 16 | 31 / 36 |
-| Paper mark sensor (TCRT5000) | 20 | 38 |
-| Tilt sensor ADXL345 (I2C) | 2 / 3 | 3 / 5 |
-| Pen rack slot sensors (Phase 6) | 19, 26, 21, 13 | 35, 37, 40, 33 |
+What a builder needs for the frame's electronics is in this section. The
+shield's facts, the driver settings and the power-up rules were copied on
+2026-12-12 from retraject's [`HARDWARE.md`](https://github.com/jkulcsar/retraject/blob/master/HARDWARE.md)
+(§4.1, §8.1 and §8.2), because the shield and drivers they describe go
+into the frame (§2). This copy is the frame's, and is kept up here.
+
+### 6.1 Pins
+
+| Function | BCM GPIO | Pi header pin | Shield header |
+|---|---|---|---|
+| M1 STEP / DIR (socket X) | 17 / 27 | 11 / 13 | X.STEP/DIR |
+| M2 STEP / DIR (socket Y) | 22 / 23 | 15 / 16 | Y.STEP/DIR |
+| M3 STEP / DIR (socket Z) | 24 / 25 | 18 / 22 | Z.STEP/DIR |
+| Driver enable, shared, active low | 5 (pulled up at boot, plus the shield's 10 kΩ) | 29 | EN |
+| Driver logic supply | 3V3 | 1 (or 17) | 5V, in the top-right block; not 3V3 (§6.2) |
+| Ground | GND | 6 (or 9, 14, 20, 25) | GND, in the top-right block |
+| Pen servo | 12 | 32 | — |
+| Home sensors X / Y (hall) | 6 / 16 | 31 / 36 | — |
+| Paper mark sensor (TCRT5000) | 20 | 38 | — |
+| Tilt sensor ADXL345 (I2C) | 2 / 3 | 3 / 5 | — |
+| Pen rack slot sensors (Phase 6) | 19, 26, 21, 13 | 35, 37, 40, 33 | — |
 
 Power every sensor module (hall sensors, TCRT5000, ADXL345) from the Pi's
 3.3 V, never 5 V. A module fed 5 V drives 5 V into the Pi's pins, which
@@ -552,16 +562,9 @@ the shield: its end-stop pins lead only to the Arduino header. The Pi has
 two 3V3 pins, so the breadboard from the bench kit shares 3V3 and GND
 among the shield and the sensors.
 
-The shield's logic pin (labelled 5V) is fed from the Pi's 3V3 as well
-(retraject's
-[`HARDWARE.md`](https://github.com/jkulcsar/retraject/blob/master/HARDWARE.md)
-§8.2). The shield has its own 10 kΩ pull-up on enable
-(measured on 2026-11-30, `HARDWARE.md` §8.1), so no extra resistor is
-needed. All drivers switch on and off
-together, the paper motor included.
-
 The enable line sits on a GPIO that is pulled up while the Pi boots, so
-the drivers stay disabled until the bridge takes over. Step and direction
+the drivers stay disabled until the bridge takes over. All drivers switch
+on and off together, the paper motor included. Step and direction
 pins are on GPIOs that are pulled down at boot. The servo uses pigpio's
 `gpioServo`, never hardware PWM, which would cancel the running step
 waves.
@@ -570,7 +573,120 @@ The kit's two motors plug into sockets X and Y, and its servo's signal
 into GPIO 12. The servo takes its 5 V from the 12 → 5 V buck module, its
 ground tied to the Pi's. The buck module's 12 V input comes from the
 jack adapter's terminals, next to the shield's, never through the
-breadboard (`HARDWARE.md` §8.2, rule 3).
+breadboard (§6.4, rule 3).
+
+### 6.2 The shield and its drivers
+
+A CNC Shield V3.00 and three DRV8825 modules, ordered on 2026-11-14 and
+checked on 2026-11-30:
+
+- **Where it stands.** The shield has bare pins underneath. Stand it on
+  something that does not conduct, never on the plotter's aluminium
+  frame.
+- **Which way round a driver goes.** Counted from the corner marked EN,
+  a socket's positions are EN, M0, M1, M2, RST, SLP, STEP, DIR (M0 to M2
+  set the microsteps, §6.3; they aren't the motors M1 to M3). This
+  shield hardly prints that mark. To find it with a continuity test: the
+  end hole that beeps to the screw terminal's plus is VMOT, and EN is the
+  hole directly across from it, which also beeps to the header's EN pin.
+  Mark the corner. Counted from the wrong end, holes 5 and 6 are M2 and
+  M1, which read open and look like a missing RST–SLP link.
+- **The logic supply** goes to the pin clearly labelled 5V in the
+  top-right block (RX, TX, 5V, 3V3 beside SCL, SDA, GND, RST), and it
+  gets the Pi's 3.3 V. The 3V3 pin beside it is a trap: it only passes an
+  Arduino's own 3.3 V through and does not reach the drivers, which then
+  stay asleep. The left header's bottom pair, printed "SV/GND", is not
+  used.
+- **EN** reads about 10 kΩ to the 5V pin: the shield pulls enable up
+  itself, so no extra resistor is needed.
+- **RST and SLP** are linked in every socket, by the shield. These
+  DRV8825 modules leave them separate, and a driver on a board without
+  the link stays in reset.
+- **Why a driver sleeps:** the shield feeds the socket position where the
+  DRV8825 has FAULT from its 5V pin, and a 10 kΩ resistor on the module
+  takes that on to SLEEP. So until the 5V pin has the Pi's 3.3 V, a
+  driver sleeps and its potentiometer reads 0 V.
+- **The capacitor** beside each socket is 100 µF, 50 V. The driver needs
+  at least 47 µF, rated above the supply voltage.
+- **The drivers' sense resistors** are R100 (0.1 Ω), which sets the
+  formula in §6.3.
+- **The fourth socket (A)** can copy another axis or run from its own step
+  and direction pins.
+- **Each motor's 4-pin plug** goes on the motor header beside its socket.
+
+### 6.3 Motor current and microsteps
+
+**Current, DRV8825.** With R100 sense resistors the limit is
+I = 2 × Vref, so Vref is half the current wanted. Aim for the motor's
+rated current or 1.2 A, whichever is lower: the driver carries about
+1.5 A per phase without a fan, and the bench's 17HS4401s, rated 1.7 A,
+run at 1.0–1.2 A (Vref 0.50–0.60 V).
+
+- Set it by §6.4, rule 2. With the Pi off it reads 0 V whatever the
+  potentiometer's position, so don't turn it up then.
+- The three drivers are still set for the bench's motors: 0.578 V on X,
+  0.568 V on Y and 0.580 V on Z (2026-12-03), about 1.15 A. Set X and Y
+  again for the kit's motors, and Z for the paper motor, before
+  connecting them.
+- Measure every new driver before its first motor. The one now in X came
+  set to 1.66 V, which is 3.3 A.
+- The TMC2209 has its own values: about 1.1 V for 0.8 A (Phase 1C).
+- The 12 V supply sees less than the coil current: about 0.3–0.4 A per
+  motor at 1.0–1.2 A, by estimate. When the loaded plotter runs fast,
+  watch for the supply cutting out; the kit's 2 A adapter gives more than
+  the bench's 1.5 A.
+
+**Microsteps.** Each socket has three jumper positions under the driver,
+M0 to M2 (not the motors M1 to M3). Fit the caps before seating the
+driver; to change them later, lift the driver out by §6.4, rule 6.
+
+| Step size | Caps for the DRV8825 | Caps for the TMC2209 |
+|---|---|---|
+| 1/8, the plan's ([`PLAN.md`](PLAN.md) §9) | M0 and M1 | none |
+| 1/16, the bench's, still fitted | M2 | M0 and M1 |
+
+So the same caps mean another step size once the drivers change. On the
+TMC2209 the M2 position stays open (Phase 1C). Never run on full steps
+(no caps on a DRV8825): an unloaded 17HS4401 lost steps to resonance on
+the way to 375 steps/s, and ran the same move smoothly at 1/16
+(2026-12-03).
+
+### 6.4 Power-up rules
+
+They apply in every phase, on the bench and in the frame.
+
+1. Never connect or disconnect a motor while its driver is powered: it
+   can destroy the driver.
+2. Set Vref with no motor connected, the Pi on (its 3.3 V wakes the
+   driver) and the 12 V on. Then 12 V off, connect the motor, 12 V on.
+3. Keep 12 V off the breadboard and away from the Pi: 12 V on a header
+   pin destroys it. From the jack adapter (5.5/2.1 mm) it goes to the
+   shield's screw terminal and the buck module's input, nothing else.
+   Jumper wires are thin: use two side by side for each pole. The
+   supply must be DC. Before the first connection, measure the jack
+   adapter's terminals: +12 V must be on the + terminal. Assume the
+   shield has no reverse-polarity protection.
+4. Feed the shield's 5V pin from the Pi's 3V3 (header pin 1 or 17), never
+   5 V, and tie the Pi's GND to the shield's.
+5. Before a new shield's or motor's first power-up, check with the
+   multimeter: in each socket RST and SLP are connected; each motor coil
+   reads a low resistance (about 1–2 Ω on the 17HS4401; the kit's motors
+   may differ) and the cross pairs are open. At the cable's 4-pin plug,
+   each coil sits on two neighbouring pins (1–2 and 3–4).
+6. Before lifting a driver out or plugging one in, switch the 12 V off
+   and unplug its motor. Plug the driver in with its EN pin at the socket
+   corner marked EN (§6.2): fitted the wrong way round, it can be
+   destroyed when 12 V comes on.
+7. Fit the stick-on heatsink so that it bridges no pins.
+8. Switch the 12 V on only after the Pi has booted and the bridge is
+   running, and off before the Pi shuts down or reboots. While the Pi
+   boots (about a minute), nothing drives its pins. A frame that runs
+   unattended (Phase 4) can't follow this rule after a power cut, nor can
+   Phase 5's single supply at any time; §9 has the question.
+9. Shut the Pi down (`sudo shutdown -h now`) before pulling its power, to
+   protect the SD card.
+10. If the buck module is adjustable, set its output to 5 V with the
+    multimeter before connecting anything to it.
 
 ## 7. Shopping by phase
 
@@ -583,7 +699,6 @@ breadboard (`HARDWARE.md` §8.2, rule 3).
 | 1B | TCRT5000 module, NEMA17 worm-gear motor | to price |
 | 1C | 2 × TMC2209 SilentStepStick (DigiKey) | CHF 28 |
 | 2 | LY Drawbot CoreXY A3L kit (AliExpress), shipped free to a German address, ordered 2026-11-23, arrived 2026-12-10; plus 8.1% Swiss VAT when declared at the border | EUR 198 + about CHF 15–20 |
-| 2 | a CNC shield and three drivers for retraject's bench on arm32v6-02, since the bench's set goes into the frame (§2) | to price |
 | 2 | base board, MDF or plywood, about 63 × 51 cm or larger, 10–12 mm, cut at a DIY store | to price |
 | 2 | 12 → 5 V buck module rated for at least 2 A (the servo now, the Pi later) | to price |
 | 2 | USB-C cable or adapter for the kit's controller on the Mac mini | to price |
@@ -627,6 +742,15 @@ breadboard (`HARDWARE.md` §8.2, rule 3).
 - **Pen pressure upright.** The seller has not said whether a spring or
   the slide's own weight presses the pen down; assembly shows it. If
   weight, a light spring is added in Phase 3.
+- **The 12 V in the finished frame.** After a power cut (from Phase 4 on),
+  and at every start with one supply for everything (Phase 5), the
+  drivers have 12 V while the Pi still boots, against §6.4, rule 8. The
+  shield's pull-up and GPIO 5 should keep the drivers off until the
+  bridge takes over. Test it before relying on it, with the motors
+  connected: cold starts, a reboot and a shutdown with the 12 V on. Do it
+  before Phase 4's gate with the DRV8825s, and again in Phase 5 with the
+  TMC2209s. If a motor moves, the Pi has to switch the motors' 12 V
+  itself.
 - **Mat colour.** Black or white, the classic gallery look; it may
   follow the box.
 - **Panels and finish (own frame).** Poplar plywood (lightest, paintable
