@@ -41,7 +41,7 @@ robot page, `robot.html` with `panel.ts`, drives the bench.
 |---|---|---|
 | Vite dev server | the Mac (`npm run dev`) | Serves the page's files over `http://localhost`. It is not in the motors' path: once the page has loaded, the browser talks to the Pi directly. |
 | `robot.html` and this module | the browser | Plans the motion, turns it into step records, streams them to the Pi, checks the result. |
-| `retraject-bridge` | the bench Pi, a systemd service | WebSocket in, pigpio waves out. Installed in `/opt/retraject-bridge`, configured by `/etc/retraject-bridge.toml` (pins, port, buffers), started at boot after pigpiod. Source and install notes: [`pi/bridge/`](../../pi/bridge/README.md). |
+| `retraject-bridge` | the bench Pi, a systemd service | WebSocket in, pigpio waves out. Installed in `/opt/retraject-bridge`, configured by `/etc/retraject-bridge.toml` (pins, port, buffers), started at boot after pigpiod. Source and install notes: retraject's [`pi/bridge/README.md`](https://github.com/jkulcsar/retraject/blob/master/pi/bridge/README.md). This repository's copy, which grows into version 2, is [`pi/bridge/`](../../pi/bridge/README.md). |
 | `pigpiod` | the bench Pi, a systemd service | Owns the DMA engine and the GPIO registers. The bridge talks to it over its local socket. The DMA engine flips the pins on a hardware clock, which is why a Pi running Linux, which is not real-time, still places every step to the microsecond. |
 | CNC Shield V3 with DRV8825 drivers | the bench | Turns step and direction pulses into coil currents. Pin table: [`HARDWARE.md`](https://github.com/jkulcsar/retraject/blob/b1ed0bf/HARDWARE.md) §4.1. |
 

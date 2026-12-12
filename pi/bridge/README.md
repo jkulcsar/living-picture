@@ -1,7 +1,9 @@
 # Pi bridge
 
-The service on the bench Pi 1 that turns step schedules into motor
-pulses. The host (the browser, or `send_move.py`) computes the time of
+This repository's copy of retraject's bridge, the service on a Pi 1 that
+turns step schedules into motor pulses. It grows into version 2
+(`PLAN.md` §7); the bench Pi runs retraject's own, version 1. The host
+(the browser, or `send_move.py`) computes the time of
 every step; the bridge receives them over a WebSocket and replays them
 with pigpio's DMA waves, accurate to a few microseconds. No kinematics
 here: the host owns the math, the Pi owns the time. See `PROTOCOL.md`
@@ -21,9 +23,14 @@ for the frames and retraject's [`HARDWARE.md`](https://github.com/jkulcsar/retra
 
 ## Install on a Pi
 
-Needs pigpio v79 built from source (done on both Pis by the owner's
-private machines repository, `baseline/setup-pi1-bench.sh`). Then, from a copy of this folder
-on the Pi:
+**Not on the bench Pi**, which runs retraject's own bridge: this
+folder's `install.sh` still writes retraject's names
+(`/opt/retraject-bridge`, the `retraject-bridge` service) and would
+replace it.
+
+Needs pigpio v79 built from source: the steps are in retraject's
+[`pi/bridge/README.md`](https://github.com/jkulcsar/retraject/blob/master/pi/bridge/README.md#install-on-a-pi),
+"Install on a Pi", step 1. Then, from a copy of this folder on the Pi:
 
 ```sh
 sh install.sh
