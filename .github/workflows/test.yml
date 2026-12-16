@@ -1,0 +1,56 @@
+# Every test on GitHub (PLAN.md §11, S1 item 1): runs scripts/test.sh, the
+# same `npm test` as on the Mac, on every push to master and on every pull
+# request. Nothing is deployed from here yet.
+#
+# The golden test runs natively on Linux x86_64 here, a fifth target next to
+# the four in crates/engine/README.md, and in V8 and Playwright's WebKit as on
+# the Mac. The Pi and the phone stay manual (npm run golden:pi, the engine
+# check page).
+name: Tests
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # scripts/golden-version.mjs compares golden.json with every
+          # committed version of it; a shallow clone fails.
+          fetch-depth: 0
+
+      # Pinned to the Mac's toolchain, so a new release's lints don't fail
+      # CI before they fail on the Mac. Move it when the Mac moves.
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.100.1
+          targets: wasm32-unknown-unknown
+          components: rustfmt, clippy
+
+      - uses: Swatinem/rust-cache@v2
+
+      # Node 24 runs scripts/golden-webkit.ts as TypeScript by itself.
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+
+      # Playwright is pinned (package.json), so its WebKit is too.
+      - run: npx playwright install --with-deps webkit
+
+      - run: npm test
