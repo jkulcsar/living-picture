@@ -793,9 +793,12 @@ Pi 1's numbers decided Rust.
 1. The Cargo workspace (`engine`, `engine-wasm`, `frame` as a stub, `lp`),
    the app's skeleton (Vite, Preact, the Web Worker), and one command that
    runs every test: Rust, the golden test through WebAssembly, vitest and
-   the type check. CI once the repository is on GitHub. *(Done, apart
-   from CI, which is still to do; `npm test` also builds the app and runs
-   the bridge's Python tests.)*
+   the type check. CI once the repository is on GitHub. *(Done; `npm test`
+   also builds the app and runs the bridge's Python tests. CI since
+   2026-12-16: `.github/workflows/test.yml` runs `npm test` on GitHub on
+   every push to master and on every pull request. Its first run passed in
+   about 2 minutes, and the golden test agreed natively on x86_64 Linux
+   too, a fifth target.)*
 2. Through `engine-wasm`, from the Web Worker: one call that passes buffers
    in and out, and one resumable job that is cancelled. *(Done: ABI 1, now 3,
    in `crates/engine-wasm/src/lib.rs`, the worker in `app/src/worker.ts`.)*
